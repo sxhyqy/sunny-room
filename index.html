@@ -7,12 +7,15 @@
 <style>
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   :root{
-    --bg:#120e0c;
-    --text:#f5ebe0;
-    --muted:#c2aea0;
-    --gold:#e2ad63;
-    --berry:#c94d6a;
-    --ink-dark:#2b1e1a;
+    --bg:#120d0b;
+    --text:#f5ebdf;
+    --muted:#c4b0a2;
+    --gold:#d9a55b;
+    --gold-dim:rgba(217,165,91,.42);
+    --berry:#8f273e;
+    --berry-light:#ffb7ca;
+    --parchment:#f4ead8;
+    --parchment-ink:#32231d;
   }
   html,body{
     width:100%;height:100%;height:100dvh;overflow:hidden;
@@ -22,14 +25,10 @@
     touch-action:manipulation;
   }
 
-  /* Main shell (supports instant fake-landscape rotation on portrait phones) */
+  /* App container (handles optional 90-degree fake-landscape rotation) */
   .app{
-    position:fixed;inset:0;
-    width:100%;height:100%;
-    overflow:hidden;
-    background:var(--bg);
-    display:flex;align-items:center;justify-content:center;
-    transition:transform .35s ease;
+    position:fixed;inset:0;width:100%;height:100%;overflow:hidden;
+    background:var(--bg);display:flex;align-items:center;justify-content:center;
   }
   body.fake-landscape .app{
     top:50%;left:50%;right:auto;bottom:auto;
@@ -37,149 +36,171 @@
     transform:translate(-50%,-50%) rotate(90deg);
   }
 
-  /* Full-bleed blurred background so no harsh black edges */
+  /* Ambient blurred wallpaper backdrop */
   .ambient{
-    position:absolute;inset:-28px;
-    width:calc(100% + 56px);height:calc(100% + 56px);
-    object-fit:cover;
-    filter:blur(28px) brightness(.42) saturate(.9);
-    pointer-events:none;z-index:0;
+    position:absolute;inset:-28px;width:calc(100% + 56px);height:calc(100% + 56px);
+    object-fit:cover;filter:blur(28px) brightness(.4) saturate(.92);
+    pointer-events:none;z-index:0;transition:opacity .45s ease;
+  }
+  .vignette{
+    position:absolute;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(circle at center,transparent 42%,rgba(10,7,6,.56) 100%);
   }
 
-  /* Full-screen scene container (zero frame border, zero rounded box) */
+  /* Scene stage */
   .stage-wrap{
-    position:relative;z-index:2;
-    width:100%;height:100%;
-    display:flex;align-items:center;justify-content:center;
-    overflow:hidden;
+    position:relative;z-index:2;width:100%;height:100%;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
   }
   .scene-box{
-    position:relative;
-    width:100%;height:100%;
-    overflow:hidden;
+    position:relative;flex-shrink:0;overflow:visible;
+    transition:transform .12s ease-out;
+    box-shadow:0 0 0 1px rgba(217,165,91,.22),0 18px 50px rgba(0,0,0,.6);
   }
   .scene-img{
-    display:block;width:100%;height:100%;
-    object-fit:fill;
-    -webkit-user-drag:none;
-    cursor:pointer;
+    display:block;width:100%;height:100%;object-fit:fill;
+    -webkit-user-drag:none;cursor:pointer;
   }
 
-  /* Subtle top & bottom scrims only for floating text legibility (no boxes) */
+  /* Soft scrims only for floating text legibility */
   .scrim-top{
-    position:absolute;left:0;right:0;top:0;height:68px;
-    background:linear-gradient(180deg,rgba(14,10,8,.58) 0%,transparent 100%);
-    pointer-events:none;z-index:10;
+    position:absolute;left:0;right:0;top:0;height:62px;pointer-events:none;z-index:12;
+    background:linear-gradient(180deg,rgba(14,9,7,.64) 0%,transparent 100%);
   }
   .scrim-bottom{
-    position:absolute;left:0;right:0;bottom:0;height:86px;
-    background:linear-gradient(0deg,rgba(12,8,7,.76) 0%,rgba(12,8,7,.28) 58%,transparent 100%);
-    pointer-events:none;z-index:10;
+    position:absolute;left:0;right:0;bottom:0;height:78px;pointer-events:none;z-index:12;
+    background:linear-gradient(0deg,rgba(12,8,7,.74) 0%,rgba(12,8,7,.22) 60%,transparent 100%);
   }
 
   /* Hotspots */
   .hotspots{position:absolute;inset:0;pointer-events:none;z-index:6}
   .hotspot{
     position:absolute;pointer-events:auto;cursor:pointer;
-    border-radius:6px;background:transparent;
-    border:1.5px solid transparent;
+    border-radius:6px;background:transparent;border:1.5px solid transparent;
   }
-  .hotspot:active{background:rgba(255,238,210,.12)}
-  body.debug .hotspot{
-    border:1.8px dashed #ff82a5;
-    background:rgba(255,130,165,.18);
-  }
+  .hotspot:active{background:rgba(255,238,208,.12)}
+  body.debug .hotspot{border:1.8px dashed #ff82a5;background:rgba(255,130,165,.18)}
   body.debug .hotspot::after{
-    content:attr(data-label);
-    position:absolute;left:2px;top:2px;
-    font-size:10px;line-height:1.2;
-    background:#872238;color:#fff;padding:1px 4px;border-radius:3px;
+    content:attr(data-label);position:absolute;left:2px;top:2px;
+    font-size:10px;background:#872238;color:#fff;padding:1px 4px;border-radius:3px;
     white-space:nowrap;pointer-events:none;
   }
 
-  /* Tap ripple */
+  /* Click ripple */
   .ripple{
-    position:absolute;width:24px;height:24px;border-radius:50%;
-    border:1.8px solid rgba(255,236,204,.82);
+    position:absolute;width:22px;height:22px;border-radius:50%;
+    border:1.8px solid rgba(255,232,190,.85);
     transform:translate(-50%,-50%) scale(.35);opacity:1;
-    pointer-events:none;z-index:15;
-    animation:rip .45s ease-out forwards;
+    pointer-events:none;z-index:14;animation:rip .45s ease-out forwards;
   }
   @keyframes rip{to{transform:translate(-50%,-50%) scale(2.1);opacity:0}}
 
-  /* Floating borderless top bar */
+  /* Rusty Lake style floating speech bubble anchored near tap */
+  .bubble{
+    position:absolute;z-index:48;pointer-events:none;
+    max-width:210px;padding:7px 11px;border-radius:9px;
+    background:linear-gradient(180deg,#fbf4e6 0%,#ede0c8 100%);
+    color:var(--parchment-ink);
+    border:1.5px solid #6e523d;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),0 8px 22px rgba(0,0,0,.48);
+    font-size:12px;line-height:1.52;letter-spacing:.2px;
+    transform:translate(-50%,-110%);
+    opacity:0;animation:bubIn .24s cubic-bezier(.2,.8,.2,1) forwards;
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+  }
+  .bubble.below{transform:translate(-50%,16px)}
+  .bubble.eerie{
+    background:linear-gradient(180deg,#3b1822 0%,#260e15 100%);
+    color:#ffe4ec;border-color:#d47d94;
+    box-shadow:inset 0 0 0 1px rgba(255,190,210,.18),0 8px 24px rgba(0,0,0,.62);
+  }
+  .bubble.warn{
+    background:linear-gradient(180deg,#402d1b 0%,#2b1d11 100%);
+    color:#ffe8c2;border-color:#d9a55b;
+  }
+  .bubble.fade{animation:bubOut .28s ease forwards}
+  .bubble::after{
+    content:"";position:absolute;left:50%;bottom:-6px;width:9px;height:9px;
+    background:#ede0c8;border-right:1.5px solid #6e523d;border-bottom:1.5px solid #6e523d;
+    transform:translateX(-50%) rotate(45deg);
+  }
+  .bubble.below::after{
+    bottom:auto;top:-6px;background:#fbf4e6;
+    border-right:none;border-bottom:none;
+    border-left:1.5px solid #6e523d;border-top:1.5px solid #6e523d;
+  }
+  .bubble.eerie::after{background:#260e15;border-color:#d47d94}
+  .bubble.eerie.below::after{background:#3b1822;border-color:#d47d94}
+  .bubble.warn::after{background:#2b1d11;border-color:#d9a55b}
+  .bubble.warn.below::after{background:#402d1b;border-color:#d9a55b}
+  @keyframes bubIn{from{opacity:0;margin-top:8px}to{opacity:1;margin-top:0}}
+  @keyframes bubOut{from{opacity:1}to{opacity:0;margin-top:-6px}}
+
+  /* Top minimal bar */
   .topbar{
     position:absolute;left:0;right:0;top:0;z-index:60;
-    display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
-    padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));
     pointer-events:none;
   }
   .title-wrap{
-    display:flex;align-items:baseline;gap:7px;
-    text-shadow:0 1px 6px rgba(0,0,0,.85);
-    pointer-events:none;min-width:0;
+    display:flex;align-items:baseline;gap:8px;min-width:0;
+    text-shadow:0 1px 6px rgba(0,0,0,.88);pointer-events:none;
   }
-  .title{font-size:14px;font-weight:700;letter-spacing:1.4px;color:#fbf1e5;white-space:nowrap}
-  .sub-tag{font-size:11px;color:var(--gold);letter-spacing:1px;white-space:nowrap;opacity:.92}
-
-  .tools{
-    display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;
-    pointer-events:auto;
+  .title{
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+    font-size:15px;font-weight:700;letter-spacing:2px;color:#fcf2e4;white-space:nowrap;
   }
+  .sub-tag{font-size:10.5px;color:var(--gold);letter-spacing:1.2px;white-space:nowrap}
+  .tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto}
   .tbtn{
-    border:none;background:rgba(20,14,12,.38);
-    color:rgba(245,235,224,.92);
-    font-size:11.5px;font-weight:600;letter-spacing:.5px;
-    padding:6px 9px;border-radius:999px;cursor:pointer;
-    text-shadow:0 1px 4px rgba(0,0,0,.8);
-    min-height:30px;white-space:nowrap;
-    touch-action:manipulation;
-    transition:background .18s,color .18s,transform .1s;
+    border:1px solid rgba(217,165,91,.28);
+    background:rgba(20,14,12,.46);color:rgba(245,235,224,.94);
+    font-size:11px;font-weight:600;letter-spacing:.5px;
+    padding:5px 9px;border-radius:999px;cursor:pointer;
+    min-height:28px;white-space:nowrap;touch-action:manipulation;
+    text-shadow:0 1px 3px rgba(0,0,0,.85);
+    transition:all .16s;
   }
   .tbtn:active{transform:scale(.94)}
-  .tbtn.on{background:rgba(135,34,56,.78);color:#ffe0e8}
-  .tbtn.has-new{
-    color:#ffe4b5;
-    background:rgba(128,86,32,.68);
-    box-shadow:0 0 0 1px rgba(226,173,99,.7);
-  }
+  .tbtn.on{background:rgba(135,34,56,.82);border-color:#ff9ab5;color:#ffe4ec}
+  .tbtn.has-new{background:rgba(132,88,32,.78);border-color:#f0c478;color:#fff0cf}
 
-  /* Back arrow chip in hall (floating, borderless) */
   .back-chip{
     position:absolute;left:max(12px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);
-    z-index:55;border:none;background:rgba(20,14,12,.42);color:#f5e5d0;
-    font-size:12px;font-weight:600;padding:8px 10px;border-radius:999px;cursor:pointer;
-    text-shadow:0 1px 4px rgba(0,0,0,.8);
-    touch-action:manipulation;
+    z-index:55;border:1px solid rgba(217,165,91,.42);background:rgba(20,14,12,.5);
+    color:#f6e6cf;font-size:12px;font-weight:600;padding:7px 11px;border-radius:999px;cursor:pointer;
+    text-shadow:0 1px 4px rgba(0,0,0,.8);touch-action:manipulation;
   }
 
-  /* Floating borderless Rusty-Lake-style vertical inventory rail (NO outer frame/box) */
+  /* Subtle pan hint only shown when cover mode overflows vertically */
+  .pan-hint{
+    position:absolute;left:50%;top:48px;transform:translateX(-50%);
+    z-index:54;pointer-events:none;font-size:10.5px;color:#f5dfc0;
+    opacity:.75;text-shadow:0 1px 4px rgba(0,0,0,.9);
+    display:none;
+  }
+  body.can-pan .pan-hint{display:block}
+
+  /* Borderless floating vertical inventory rail (Rusty Lake style) */
   .inv-rail{
-    position:absolute;
-    right:max(10px,env(safe-area-inset-right));
-    top:50%;transform:translateY(-50%);
-    z-index:58;
-    display:flex;flex-direction:column;align-items:center;gap:12px;
-    pointer-events:none;
-    padding:4px 0;
+    position:absolute;right:max(10px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);
+    z-index:58;display:flex;flex-direction:column;align-items:center;gap:12px;
+    pointer-events:none;padding:4px 0;
   }
   .inv-item{
-    pointer-events:auto;
-    position:relative;
-    width:46px;height:46px;
-    border:none;background:transparent;padding:4px;
+    pointer-events:auto;position:relative;width:48px;height:48px;
+    border:none;background:transparent;padding:2px;
     display:flex;align-items:center;justify-content:center;
-    cursor:pointer;
-    border-radius:50%;
-    filter:drop-shadow(0 3px 6px rgba(0,0,0,.78));
-    transition:transform .18s ease,filter .18s ease,box-shadow .18s ease,background .18s ease;
+    cursor:pointer;border-radius:50%;
+    filter:drop-shadow(0 3px 8px rgba(0,0,0,.85));
+    transition:transform .18s ease,box-shadow .18s ease,background .18s ease;
     touch-action:manipulation;
   }
   .inv-item:active{transform:scale(.92)}
   .inv-item.selected{
-    transform:scale(1.16);
-    background:rgba(226,173,99,.2);
-    box-shadow:0 0 0 2px rgba(242,202,130,.92),0 0 18px rgba(226,173,99,.5);
+    transform:scale(1.16);background:rgba(217,165,91,.22);
+    box-shadow:0 0 0 2px rgba(242,202,130,.95),0 0 18px rgba(217,165,91,.55);
   }
   .inv-item.shake{animation:shake .34s ease}
   @keyframes shake{
@@ -187,139 +208,221 @@
     25%{transform:scale(1.12) translateX(-5px)}
     75%{transform:scale(1.12) translateX(5px)}
   }
+  .inv-medallion{
+    width:40px;height:40px;border-radius:50%;overflow:hidden;
+    border:1.5px solid rgba(226,184,116,.75);
+    box-shadow:inset 0 0 6px rgba(0,0,0,.35);
+    background:#efe4cf;display:flex;align-items:center;justify-content:center;
+  }
+  .inv-medallion img{width:100%;height:100%;object-fit:cover;transform:scale(1.18)}
   .inv-tip{
-    position:absolute;right:52px;top:50%;transform:translateY(-50%);
+    position:absolute;right:54px;top:50%;transform:translateY(-50%);
     font-size:11px;color:#ffe6bd;white-space:nowrap;
     text-shadow:0 1px 5px rgba(0,0,0,.95);
     opacity:0;pointer-events:none;transition:opacity .18s;
   }
   .inv-item.selected .inv-tip{opacity:1}
 
-  /* Floating borderless subtitle text at bottom center */
+  /* Bottom borderless subtitle */
   .msg-bar{
-    position:absolute;left:16px;right:16px;
-    bottom:max(12px,env(safe-area-inset-bottom));
-    z-index:55;pointer-events:none;
-    display:flex;justify-content:center;
+    position:absolute;left:18px;right:18px;bottom:max(10px,env(safe-area-inset-bottom));
+    z-index:55;pointer-events:none;display:flex;justify-content:center;
   }
   .msg-text{
-    max-width:640px;text-align:center;
-    font-size:13.5px;line-height:1.65;letter-spacing:.3px;
-    color:#f7ede2;
-    text-shadow:0 1px 4px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.85);
-    transition:color .25s ease;
+    max-width:680px;text-align:center;font-size:13px;line-height:1.6;letter-spacing:.3px;
+    color:#f7ede0;text-shadow:0 1px 4px rgba(0,0,0,.96),0 2px 12px rgba(0,0,0,.86);
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
   }
   .msg-text.eerie{color:#ffd2de}
   .msg-text.warn{color:#ffe2a8}
 
   .fade-veil{
-    position:absolute;inset:0;background:#0f0b0a;
-    opacity:0;pointer-events:none;transition:opacity .38s ease;z-index:70;
+    position:absolute;inset:0;background:#0f0b0a;opacity:0;pointer-events:none;
+    transition:opacity .38s ease;z-index:70;
   }
   .fade-veil.show{opacity:1}
 
-  /* Zoom / Clue Modals (live inside .app so fake-landscape rotates them together) */
+  /* Ornate antique brass-framed Zoom Modal (responsive 2-column in landscape!) */
   .modal-bg{
     position:absolute;inset:0;z-index:80;
-    background:rgba(10,7,6,.74);
-    display:none;align-items:center;justify-content:center;padding:16px;
+    background:rgba(9,6,6,.76);
+    display:none;align-items:center;justify-content:center;
+    padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
   }
   .modal-bg.show{display:flex}
   .zoom-card{
-    width:100%;max-width:420px;max-height:90%;overflow-y:auto;
-    background:#241b18;border:1.5px solid #6e5546;border-radius:14px;
-    box-shadow:0 24px 60px rgba(0,0,0,.78);
-    display:flex;flex-direction:column;
+    position:relative;
+    width:100%;max-width:620px;max-height:92%;
+    background:linear-gradient(160deg,#2a201b 0%,#1d1512 100%);
+    border:1.5px solid #9f7a49;
+    border-radius:10px;
+    box-shadow:
+      inset 0 0 0 3px #1b1411,
+      inset 0 0 0 4px rgba(217,165,91,.36),
+      0 26px 64px rgba(0,0,0,.82);
+    display:flex;flex-direction:column;overflow:hidden;
   }
   .zoom-head{
+    flex:0 0 auto;
     display:flex;align-items:center;justify-content:space-between;
-    padding:10px 14px;border-bottom:1px solid #44342d;background:#1c1513;
-    border-radius:12px 12px 0 0;
+    padding:8px 14px;
+    background:linear-gradient(180deg,#1a1210 0%,#231915 100%);
+    border-bottom:1px solid rgba(217,165,91,.32);
   }
-  .zoom-title{font-size:13.5px;font-weight:700;letter-spacing:1px;color:#f5dfc2}
+  .zoom-title{
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+    font-size:14px;font-weight:700;letter-spacing:2px;color:#f5dfc0;
+    display:flex;align-items:center;gap:8px;
+  }
+  .zoom-title::before{content:"◆";color:var(--gold);font-size:10px}
   .close-x{
-    border:none;background:rgba(255,255,255,.08);color:#ead8ca;
-    width:30px;height:30px;border-radius:8px;font-size:17px;cursor:pointer;
+    border:1px solid rgba(217,165,91,.36);background:rgba(255,255,255,.05);color:#f0dec8;
+    width:28px;height:28px;border-radius:6px;font-size:17px;line-height:1;cursor:pointer;
   }
-  .zoom-body{
-    padding:14px 16px 16px;display:flex;flex-direction:column;
-    align-items:center;gap:10px;text-align:center;
+  .zoom-content{
+    flex:1 1 auto;min-height:0;overflow-y:auto;
+    padding:12px 14px 14px;
+    display:flex;flex-direction:column;align-items:center;gap:10px;
   }
   .zoom-stage{
-    width:100%;min-height:164px;border-radius:10px;
-    background:radial-gradient(circle at center,#382a25 0%,#1f1715 100%);
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:12px;position:relative;overflow:hidden;
+    position:relative;width:100%;max-width:340px;
+    border-radius:6px;overflow:hidden;
+    border:1.5px solid #8a6a42;
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.5);
+    background:#1a1310;
+    display:flex;align-items:center;justify-content:center;
+    aspect-ratio:4/3;flex-shrink:0;
   }
   .zoom-stage.paper{
-    background:radial-gradient(circle at center,#faf2e4 0%,#e5d5bc 100%);
-    color:var(--ink-dark);
+    background:radial-gradient(circle at center,#f6ecda 0%,#e2d0b4 100%);
+    border-color:#b59974;color:var(--parchment-ink);
   }
-  .zoom-text{font-size:13px;line-height:1.68;color:#eddccb}
-  .zoom-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
+  .zoom-stage img{
+    width:100%;height:100%;object-fit:cover;display:block;
+    transition:transform .45s ease,filter .35s ease;
+  }
+  .zoom-side{
+    width:100%;display:flex;flex-direction:column;align-items:center;gap:9px;text-align:center;
+  }
+  /* Side-by-side compact layout in landscape (real OR fake) so nothing ever clips */
+  @media (orientation:landscape) and (max-height:580px){
+    .zoom-content{flex-direction:row;align-items:stretch;gap:14px;padding:12px 14px}
+    .zoom-stage{width:48%;max-width:290px;max-height:240px;align-self:center}
+    .zoom-side{flex:1;justify-content:center;overflow-y:auto;text-align:left;align-items:flex-start}
+    .zoom-actions{justify-content:flex-start}
+    .modal-inv{justify-content:flex-start}
+  }
+  body.fake-landscape .zoom-content{flex-direction:row;align-items:stretch;gap:14px;padding:12px 14px}
+  body.fake-landscape .zoom-stage{width:48%;max-width:290px;max-height:230px;align-self:center}
+  body.fake-landscape .zoom-side{flex:1;justify-content:center;overflow-y:auto;text-align:left;align-items:flex-start}
+  body.fake-landscape .zoom-actions{justify-content:flex-start}
+  body.fake-landscape .modal-inv{justify-content:flex-start}
+
+  .zoom-text{
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+    font-size:13px;line-height:1.7;color:#eeddcc;
+  }
+  .zoom-actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;width:100%}
   .zbtn{
-    padding:7px 14px;border-radius:9px;font-size:12.5px;font-weight:700;
-    border:1.5px solid var(--gold);background:#3d2b1c;color:#ffe6c2;cursor:pointer;
+    padding:6px 13px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:.5px;
+    border:1.5px solid var(--gold);background:#3a281a;color:#ffe7c4;cursor:pointer;
   }
   .zbtn:active{transform:scale(.96)}
-  .zbtn.berry{border-color:#d86c85;background:#591e2e;color:#ffe0e8}
-  .zbtn.sage{border-color:#84ab96;background:#253d31;color:#d8f2e4}
-  .zbtn.ghost{border-color:#695449;background:#2d221f;color:#d9c8bc}
+  .zbtn.berry{border-color:#d86c85;background:#561d2d;color:#ffe0e8}
+  .zbtn.sage{border-color:#84ab96;background:#243b30;color:#d8f2e4}
+  .zbtn.ghost{border-color:#695449;background:#281e1b;color:#dac9bc}
   .zbtn:disabled{opacity:.42;cursor:not-allowed}
 
-  /* Borderless mini inventory row inside zoom modal */
   .modal-inv{
-    width:100%;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
-    padding:2px 0;
+    width:100%;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;
   }
   .m-slot{
-    border:none;background:transparent;padding:4px;border-radius:50%;
-    cursor:pointer;display:flex;align-items:center;gap:4px;color:#ead9ca;font-size:11px;
-    filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));
-    transition:transform .15s,box-shadow .15s,background .15s;
+    border:none;background:transparent;padding:3px 7px 3px 3px;border-radius:999px;
+    cursor:pointer;display:flex;align-items:center;gap:5px;color:#eedcc9;font-size:11px;
+    transition:all .15s;
   }
   .m-slot.selected{
-    transform:scale(1.14);background:rgba(226,173,99,.22);
-    box-shadow:0 0 0 1.8px rgba(242,202,130,.92);
+    background:rgba(217,165,91,.24);box-shadow:0 0 0 1.5px rgba(242,202,130,.92);color:#fff0d0;
   }
-  .clock-readout{
-    font-family:ui-monospace,monospace;font-size:17px;font-weight:700;
-    color:#4a3326;letter-spacing:2px;margin-top:4px;
+  .m-mini{
+    width:26px;height:26px;border-radius:50%;overflow:hidden;
+    border:1px solid rgba(226,184,116,.65);background:#efe4cf;
+    display:flex;align-items:center;justify-content:center;
   }
-  .clue-list{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}
-  .clue-item{
-    padding:9px 12px;border-radius:8px;background:#1b1412;border-left:3px solid var(--gold);
-    font-size:12.5px;line-height:1.6;color:#eddccf;
-  }
-  .clue-item.egg{border-left-color:#d4627e;background:#2d171e}
-  .clue-empty{font-size:13px;color:#a89083;padding:18px 0;text-align:center;line-height:1.8}
+  .m-mini img{width:100%;height:100%;object-fit:cover;transform:scale(1.18)}
 
-  /* Ending Modal */
-  .end-card{
-    width:100%;max-width:390px;background:#221317;border:1.5px solid #9e4459;
-    border-radius:16px;padding:22px 20px;text-align:center;
-    display:flex;flex-direction:column;gap:11px;color:#ffeaef;
-    box-shadow:0 24px 60px rgba(0,0,0,.85);
+  /* Transparent interactive overlays on real close-up photos */
+  .overlay-zone{
+    position:absolute;cursor:pointer;border-radius:8px;
+    border:1.5px dashed rgba(242,202,130,.45);
+    background:rgba(20,12,10,.08);
+    display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;
+    transition:background .18s,border-color .18s;
   }
-  .end-card.light{background:#f7efe1;border-color:#c79654;color:#3d2c25}
+  .overlay-zone:active{background:rgba(242,202,130,.2)}
+  .oz-tag{
+    font-size:10px;padding:2px 6px;border-radius:999px;
+    background:rgba(20,12,10,.72);color:#ffe7c2;letter-spacing:.5px;
+    border:1px solid rgba(217,165,91,.45);white-space:nowrap;
+  }
+  .tea-veil{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:52%;height:52%;border-radius:50%;
+    pointer-events:none;transition:opacity .45s ease;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+  }
+  .clock-overlay{position:absolute;inset:0;pointer-events:none}
+  .clock-badge{
+    position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+    font-family:ui-monospace,monospace;font-size:12px;font-weight:700;letter-spacing:2px;
+    padding:2px 9px;border-radius:999px;
+    background:rgba(26,18,14,.78);color:#ffe5be;border:1px solid rgba(217,165,91,.5);
+  }
+  .back-note-float{
+    position:absolute;left:10px;top:50%;transform:translateY(-50%);
+    background:rgba(46,18,26,.92);border:1px dashed #d47d94;border-radius:7px;
+    padding:8px 10px;font-size:11.5px;line-height:1.65;color:#ffdce6;
+    text-align:left;max-width:130px;box-shadow:0 8px 20px rgba(0,0,0,.55);
+  }
+
+  .clue-list{width:100%;display:flex;flex-direction:column;gap:7px;text-align:left}
+  .clue-item{
+    padding:8px 11px;border-radius:7px;background:#1a1310;border-left:3px solid var(--gold);
+    font-size:12px;line-height:1.6;color:#eddccf;
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+  }
+  .clue-item.egg{border-left-color:#d4627e;background:#2b151c}
+  .clue-empty{font-size:13px;color:#ad9588;padding:16px 0;text-align:center;line-height:1.8}
+
+  .end-card{
+    width:100%;max-width:410px;background:#221317;border:1.5px solid #9e4459;
+    border-radius:12px;padding:20px 20px 18px;text-align:center;
+    box-shadow:inset 0 0 0 3px #180c10,inset 0 0 0 4px rgba(212,125,148,.32),0 24px 60px rgba(0,0,0,.86);
+    display:flex;flex-direction:column;gap:10px;color:#ffeaef;
+  }
+  .end-card.light{
+    background:#f6ede0;border-color:#b58648;color:#382720;
+    box-shadow:inset 0 0 0 3px #e8dac4,inset 0 0 0 4px rgba(181,134,72,.32),0 24px 60px rgba(0,0,0,.78);
+  }
   .end-badge{
-    align-self:center;font-size:10.5px;font-weight:700;letter-spacing:1.8px;
+    align-self:center;font-size:10px;font-weight:700;letter-spacing:2px;
     padding:3px 10px;border-radius:999px;background:#872238;color:#ffe4ec;
   }
-  .end-card.light .end-badge{background:#c78e42;color:#fff9ef}
-  .end-card h2{font-size:20px;letter-spacing:2px}
-  .end-card p{font-size:13.5px;line-height:1.85}
-  .end-stats{
-    font-size:11.5px;padding:7px 10px;border-radius:8px;
-    background:rgba(0,0,0,.22);color:#e6c2cc;
+  .end-card.light .end-badge{background:#b5823d;color:#fff9ef}
+  .end-card h2{
+    font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif;
+    font-size:20px;letter-spacing:3px;
   }
+  .end-card p{font-size:13px;line-height:1.82;font-family:"Songti SC","STSong","Noto Serif SC",Georgia,serif}
+  .end-stats{font-size:11px;padding:6px 10px;border-radius:7px;background:rgba(0,0,0,.22);color:#e6c2cc}
   .end-card.light .end-stats{background:rgba(130,90,48,.12);color:#6e4e30}
-  .end-btns{display:flex;gap:8px;justify-content:center;margin-top:4px}
+  .end-btns{display:flex;gap:8px;justify-content:center;margin-top:2px}
 </style>
 </head>
 <body>
   <div class="app" id="app">
     <img id="ambientBg" class="ambient" src="assets/room1_base.png" alt="">
+    <div class="vignette"></div>
 
     <div class="stage-wrap" id="stageWrap">
       <div class="scene-box" id="sceneBox">
@@ -330,8 +433,8 @@
 
     <div class="scrim-top"></div>
     <div class="scrim-bottom"></div>
+    <div class="pan-hint">上下轻滑可环顾整面墙</div>
 
-    <!-- Minimal floating top bar -->
     <div class="topbar">
       <div class="title-wrap">
         <div class="title" id="sceneTitle">晴天旧屋</div>
@@ -339,6 +442,7 @@
       </div>
       <div class="tools">
         <button class="tbtn" id="clueBtn" type="button">线索 0</button>
+        <button class="tbtn" id="fitBtn" type="button">满屏</button>
         <button class="tbtn" id="rotBtn" type="button">横屏</button>
         <button class="tbtn" id="fsBtn" type="button">全屏</button>
         <button class="tbtn" id="soundBtn" type="button">音效</button>
@@ -348,15 +452,8 @@
     </div>
 
     <button class="back-chip" id="backChip" type="button" style="display:none">← 返回</button>
-
-    <!-- Borderless floating vertical inventory rail (Rusty Lake style) -->
     <div class="inv-rail" id="invRail"></div>
-
-    <!-- Borderless floating subtitle -->
-    <div class="msg-bar">
-      <div class="msg-text" id="msgText">午后的光很安静。点画面的任意位置都能探索，遇到可放大之处会拉近特写。</div>
-    </div>
-
+    <div class="msg-bar"><div class="msg-text" id="msgText">午后的光很安静。点画面任意位置都会浮现批注，遇到可查探之处会拉近特写。</div></div>
     <div class="fade-veil" id="fadeVeil"></div>
 
     <!-- Zoom / Clue Modal -->
@@ -366,7 +463,7 @@
           <div class="zoom-title" id="zoomTitle">查看</div>
           <button class="close-x" id="zoomClose" type="button">×</button>
         </div>
-        <div class="zoom-body" id="zoomBody"></div>
+        <div class="zoom-content" id="zoomContent"></div>
       </div>
     </div>
 
@@ -392,157 +489,140 @@
     'assets/room1_base.png',
     'assets/room1_open.png',
     'assets/hall_base.png',
-    'assets/hall_door.png'
+    'assets/hall_door.png',
+    'assets/zoom_rabbit.png',
+    'assets/zoom_teacup.png',
+    'assets/zoom_drawer.png',
+    'assets/zoom_cloud.png',
+    'assets/zoom_clock.png',
+    'assets/zoom_stool.png',
+    'assets/zoom_door.png',
+    'assets/icon_scissors.png',
+    'assets/icon_key.png'
   ];
   ASSETS.forEach(src => { const im = new Image(); im.src = src; });
 
   /* ---------- Web Audio synth ---------- */
-  let audioCtx = null;
-  let soundOn = true;
-  function beep(freq, dur, type = 'sine', vol = 0.045, slide = 0){
+  let audioCtx = null, soundOn = true;
+  function beep(freq, dur, type = 'sine', vol = 0.042, slide = 0){
     if(!soundOn) return;
     try{
       if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if(audioCtx.state === 'suspended') audioCtx.resume();
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
       if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
       g.gain.setValueAtTime(vol, audioCtx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(); o.stop(audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
     }catch(_){}
   }
   const sfx = {
-    tap:   ()=> beep(520, 0.06, 'triangle', 0.03),
-    pick:  ()=> { beep(640, 0.08, 'sine', 0.05); setTimeout(()=>beep(880, 0.12, 'sine', 0.04), 70); },
-    wrong: ()=> beep(180, 0.16, 'sawtooth', 0.03, -55),
+    tap:   ()=> beep(520, 0.06, 'triangle', 0.028),
+    pick:  ()=> { beep(640, 0.08, 'sine', 0.046); setTimeout(()=>beep(880, 0.12, 'sine', 0.04), 70); },
+    wrong: ()=> beep(180, 0.16, 'sawtooth', 0.028, -55),
     creak: ()=> beep(160, 0.34, 'triangle', 0.04, 60),
-    snip:  ()=> { beep(1200, 0.05, 'square', 0.025, -600); setTimeout(()=>beep(980, 0.05, 'square', 0.025, -500), 65); },
+    snip:  ()=> { beep(1200, 0.05, 'square', 0.024, -600); setTimeout(()=>beep(980, 0.05, 'square', 0.024, -500), 65); },
     bell:  ()=> [440, 554, 659].forEach((f, idx)=> setTimeout(()=> beep(f, 0.72, 'sine', 0.045), idx * 250)),
     sip:   ()=> beep(380, 0.12, 'sine', 0.03, 180),
     eerie: ()=> beep(140, 0.52, 'triangle', 0.045, -40)
   };
 
-  /* ---------- Hand-drawn SVG Icons for Borderless Inventory ---------- */
+  /* ---------- Items (real generated icons for scissors/key + clean SVG fallback) ---------- */
   const ITEMS = {
     scissors: {
-      id: 'scissors', name: '黄铜剪刀',
-      svg: `<svg viewBox="0 0 40 40" width="32" height="32">
-        <circle cx="12" cy="29" r="6" fill="none" stroke="#d4a056" stroke-width="3"/>
-        <circle cx="28" cy="29" r="6" fill="none" stroke="#d4a056" stroke-width="3"/>
-        <path d="M15 24 L27 7" stroke="#f0cf90" stroke-width="3" stroke-linecap="round"/>
-        <path d="M25 24 L13 7" stroke="#c99044" stroke-width="3" stroke-linecap="round"/>
-        <circle cx="20" cy="17" r="2.2" fill="#4f361a"/>
-      </svg>`
+      id:'scissors', name:'黄铜剪刀', img:'assets/icon_scissors.png',
+      svg:`<svg viewBox="0 0 40 40" width="28" height="28"><circle cx="12" cy="29" r="6" fill="none" stroke="#c99044" stroke-width="3"/><circle cx="28" cy="29" r="6" fill="none" stroke="#c99044" stroke-width="3"/><path d="M15 24 L27 7" stroke="#f0cf90" stroke-width="3" stroke-linecap="round"/><path d="M25 24 L13 7" stroke="#a6722d" stroke-width="3" stroke-linecap="round"/></svg>`
     },
     key: {
-      id: 'key', name: '黄铜钥匙',
-      svg: `<svg viewBox="0 0 40 40" width="32" height="32">
-        <circle cx="13" cy="14" r="7" fill="none" stroke="#e2b468" stroke-width="3"/>
-        <circle cx="13" cy="14" r="2.4" fill="#e2b468"/>
-        <path d="M18 19 L33 34" stroke="#f2cf8e" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M27 28 L31 24 M31 32 L35 28" stroke="#c99142" stroke-width="2.6" stroke-linecap="round"/>
-      </svg>`
+      id:'key', name:'黄铜钥匙', img:'assets/icon_key.png',
+      svg:`<svg viewBox="0 0 40 40" width="28" height="28"><circle cx="13" cy="14" r="7" fill="none" stroke="#c99044" stroke-width="3"/><path d="M18 19 L33 34 M27 28 L31 24 M31 32 L35 28" stroke="#c99044" stroke-width="3" stroke-linecap="round"/></svg>`
     },
     winder: {
-      id: 'winder', name: '发条小栓',
-      svg: `<svg viewBox="0 0 40 40" width="32" height="32">
-        <circle cx="20" cy="20" r="10" fill="#c9934a" stroke="#4f3518" stroke-width="2"/>
-        <circle cx="20" cy="20" r="4" fill="#2b1e14"/>
-        <path d="M20 5 V10 M20 30 V35 M5 20 H10 M30 20 H35 M10 10 L13 13 M27 27 L30 30 M30 10 L27 13 M13 27 L10 30" stroke="#f0cd8c" stroke-width="3" stroke-linecap="round"/>
-      </svg>`
+      id:'winder', name:'发条小栓',
+      svg:`<svg viewBox="0 0 40 40" width="32" height="32"><circle cx="20" cy="20" r="10" fill="#c9934a" stroke="#4f3518" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="#2b1e14"/><path d="M20 5 V10 M20 30 V35 M5 20 H10 M30 20 H35 M10 10 L13 13 M27 27 L30 30 M30 10 L27 13 M13 27 L10 30" stroke="#f0cd8c" stroke-width="3" stroke-linecap="round"/></svg>`
     },
     button: {
-      id: 'button', name: '暗红纽扣',
-      svg: `<svg viewBox="0 0 40 40" width="32" height="32">
-        <circle cx="20" cy="20" r="13" fill="#9e2f44" stroke="#f2b8c6" stroke-width="2.2"/>
-        <circle cx="20" cy="20" r="9.5" fill="none" stroke="#5c1724" stroke-width="1.5"/>
-        <circle cx="16.5" cy="16.5" r="1.8" fill="#ffe6ec"/>
-        <circle cx="23.5" cy="16.5" r="1.8" fill="#ffe6ec"/>
-        <circle cx="16.5" cy="23.5" r="1.8" fill="#ffe6ec"/>
-        <circle cx="23.5" cy="23.5" r="1.8" fill="#ffe6ec"/>
-      </svg>`
+      id:'button', name:'暗红纽扣',
+      svg:`<svg viewBox="0 0 40 40" width="32" height="32"><circle cx="20" cy="20" r="13" fill="#9e2f44" stroke="#f2b8c6" stroke-width="2.2"/><circle cx="20" cy="20" r="9.5" fill="none" stroke="#5c1724" stroke-width="1.5"/><circle cx="16.5" cy="16.5" r="1.8" fill="#ffe6ec"/><circle cx="23.5" cy="16.5" r="1.8" fill="#ffe6ec"/><circle cx="16.5" cy="23.5" r="1.8" fill="#ffe6ec"/><circle cx="23.5" cy="23.5" r="1.8" fill="#ffe6ec"/></svg>`
     },
     thread: {
-      id: 'thread', name: '暗红缝线',
-      svg: `<svg viewBox="0 0 40 40" width="32" height="32">
-        <ellipse cx="20" cy="9" rx="10" ry="3.5" fill="#d9b28a" stroke="#5c4028" stroke-width="1.5"/>
-        <rect x="12" y="10" width="16" height="20" rx="2" fill="#9e2f44"/>
-        <path d="M12 14 H28 M12 18 H28 M12 22 H28 M12 26 H28" stroke="#d4687e" stroke-width="1.5"/>
-        <ellipse cx="20" cy="31" rx="10" ry="3.5" fill="#c79e76" stroke="#5c4028" stroke-width="1.5"/>
-        <path d="M28 24 Q35 28 33 35" fill="none" stroke="#d44662" stroke-width="2" stroke-linecap="round"/>
-      </svg>`
+      id:'thread', name:'暗红缝线',
+      svg:`<svg viewBox="0 0 40 40" width="32" height="32"><ellipse cx="20" cy="9" rx="10" ry="3.5" fill="#d9b28a" stroke="#5c4028" stroke-width="1.5"/><rect x="12" y="10" width="16" height="20" rx="2" fill="#9e2f44"/><path d="M12 14 H28 M12 18 H28 M12 22 H28 M12 26 H28" stroke="#d4687e" stroke-width="1.5"/><ellipse cx="20" cy="31" rx="10" ry="3.5" fill="#c79e76" stroke="#5c4028" stroke-width="1.5"/><path d="M28 24 Q35 28 33 35" fill="none" stroke="#d44662" stroke-width="2" stroke-linecap="round"/></svg>`
     }
   };
 
-  /* ---------- Game State ---------- */
+  function iconHTML(it, mini = false){
+    if(it.img){
+      const cls = mini ? 'm-mini' : 'inv-medallion';
+      return `<span class="${cls}"><img src="${it.img}" alt="${it.name}" onerror="this.remove()"></span>`;
+    }
+    return mini ? it.svg.replace(/width="32" height="32"/g, 'width="24" height="24"') : it.svg;
+  }
+
+  /* ---------- State ---------- */
   const freshState = () => ({
-    scene: 'room1',
-    selectedItem: null,
-    inv: [],
-    drawerOpen: false,
-    threadSnipped: false,
-    teaSips: 0,
-    rabbitTilted: false,
-    cloudStage: 0,
-    rugPeeked: false,
-    paintPeeled: false,
-    vaseChecked: false,
-    houseFlicker: false,
-    buttonCut: false,
-    clockHour: 12,
-    clockMin: 0,
-    clockTimeOk: false,
-    clockWound: false,
-    doorOpen: false,
-    buttonPlaced: false,
-    clues: [],
-    wallTapIdx: 0,
-    activeZoom: null,
-    ended: false
+    scene: 'room1', selectedItem: null, inv: [],
+    drawerOpen: false, threadSnipped: false, teaSips: 0,
+    rabbitTilted: false, cloudStage: 0, rugPeeked: false,
+    paintPeeled: false, vaseChecked: false, houseFlicker: false,
+    buttonCut: false, clockHour: 12, clockMin: 0,
+    clockTimeOk: false, clockWound: false, doorOpen: false,
+    buttonPlaced: false, clues: [], wallTapIdx: 0,
+    activeZoom: null, ended: false
   });
   let state = freshState();
   let fakeLandscape = false;
+  let coverMode = false;
+  let panY = 0;
 
-  /* ---------- DOM Refs ---------- */
+  /* ---------- Refs ---------- */
   const $ = id => document.getElementById(id);
-  const ambientBg  = $('ambientBg');
-  const stageWrap  = $('stageWrap');
-  const sceneBox   = $('sceneBox');
-  const sceneImg   = $('sceneImg');
-  const hotspots   = $('hotspots');
-  const backChip   = $('backChip');
-  const msgText    = $('msgText');
-  const invRail    = $('invRail');
-  const sceneTitle = $('sceneTitle');
-  const sceneSub   = $('sceneSub');
-  const clueBtn    = $('clueBtn');
-  const rotBtn     = $('rotBtn');
-  const fsBtn      = $('fsBtn');
-  const soundBtn   = $('soundBtn');
-  const debugBtn   = $('debugBtn');
-  const resetBtn   = $('resetBtn');
-  const fadeVeil   = $('fadeVeil');
-  const zoomModal  = $('zoomModal');
-  const zoomTitle  = $('zoomTitle');
-  const zoomBody   = $('zoomBody');
-  const zoomClose  = $('zoomClose');
-  const endModal   = $('endModal');
+  const ambientBg   = $('ambientBg');
+  const stageWrap   = $('stageWrap');
+  const sceneBox    = $('sceneBox');
+  const sceneImg    = $('sceneImg');
+  const hotspots    = $('hotspots');
+  const backChip    = $('backChip');
+  const msgText     = $('msgText');
+  const invRail     = $('invRail');
+  const sceneTitle  = $('sceneTitle');
+  const sceneSub    = $('sceneSub');
+  const clueBtn     = $('clueBtn');
+  const fitBtn      = $('fitBtn');
+  const rotBtn      = $('rotBtn');
+  const fsBtn       = $('fsBtn');
+  const soundBtn    = $('soundBtn');
+  const debugBtn    = $('debugBtn');
+  const resetBtn    = $('resetBtn');
+  const fadeVeil    = $('fadeVeil');
+  const zoomModal   = $('zoomModal');
+  const zoomTitle   = $('zoomTitle');
+  const zoomContent = $('zoomContent');
+  const zoomClose   = $('zoomClose');
+  const endModal    = $('endModal');
 
-  /* ---------- Fit image inside viewport (exact ratio for hotspots) ---------- */
+  /* ---------- Viewport fit + cover pan (keeps hotspots pixel-aligned!) ---------- */
   function fitScene(){
     const natW = sceneImg.naturalWidth || 4;
     const natH = sceneImg.naturalHeight || 3;
     const wrapW = Math.max(120, stageWrap.clientWidth);
     const wrapH = Math.max(120, stageWrap.clientHeight);
     const ratio = natW / natH;
-    let w = wrapW, h = wrapW / ratio;
-    if(h > wrapH){ h = wrapH; w = wrapH * ratio; }
+    let w, h;
+    if(coverMode){
+      w = wrapW; h = wrapW / ratio;
+      if(h < wrapH){ h = wrapH; w = wrapH * ratio; }
+    }else{
+      w = wrapW; h = wrapW / ratio;
+      if(h > wrapH){ h = wrapH; w = wrapH * ratio; }
+    }
     sceneBox.style.width = Math.floor(w) + 'px';
     sceneBox.style.height = Math.floor(h) + 'px';
+    const maxPan = Math.max(0, (h - wrapH) / 2);
+    panY = Math.max(-maxPan, Math.min(maxPan, panY));
+    sceneBox.style.transform = `translateY(${coverMode ? panY : 0}px)`;
+    document.body.classList.toggle('can-pan', coverMode && maxPan > 16);
   }
   sceneImg.addEventListener('load', fitScene);
   window.addEventListener('resize', () => {
@@ -554,16 +634,61 @@
     fitScene();
   });
 
-  function say(text, tone = ''){
+  /* Vertical drag-to-pan in cover mode */
+  let panning = false, startCoord = 0, basePan = 0, movedDist = 0;
+  stageWrap.addEventListener('pointerdown', e => {
+    if(!coverMode) return;
+    panning = true; movedDist = 0;
+    startCoord = fakeLandscape ? e.clientX : e.clientY;
+    basePan = panY;
+  });
+  window.addEventListener('pointermove', e => {
+    if(!panning || !coverMode) return;
+    const cur = fakeLandscape ? e.clientX : e.clientY;
+    const delta = fakeLandscape ? -(cur - startCoord) : (cur - startCoord);
+    movedDist = Math.max(movedDist, Math.abs(delta));
+    const maxPan = Math.max(0, (sceneBox.clientHeight - stageWrap.clientHeight) / 2);
+    panY = Math.max(-maxPan, Math.min(maxPan, basePan + delta));
+    sceneBox.style.transform = `translateY(${panY}px)`;
+  });
+  window.addEventListener('pointerup', () => { panning = false; });
+
+  /* ---------- Floating Speech Bubble (Rusty Lake style) ---------- */
+  let activeBubble = null, bubbleTimer = null;
+  function clearBubble(){
+    if(bubbleTimer){ clearTimeout(bubbleTimer); bubbleTimer = null; }
+    if(activeBubble){ activeBubble.remove(); activeBubble = null; }
+  }
+  function showBubble(px, py, text, tone = ''){
+    clearBubble();
+    const b = document.createElement('div');
+    b.className = 'bubble' + (tone ? ' ' + tone : '');
+    b.textContent = text;
+    const clampedX = Math.max(18, Math.min(82, px));
+    const below = py < 26;
+    if(below) b.classList.add('below');
+    const clampedY = Math.max(12, Math.min(86, py));
+    b.style.left = clampedX + '%';
+    b.style.top = clampedY + '%';
+    sceneBox.appendChild(b);
+    activeBubble = b;
+    bubbleTimer = setTimeout(()=>{
+      if(activeBubble === b){
+        b.classList.add('fade');
+        setTimeout(()=>{ if(activeBubble === b){ b.remove(); activeBubble = null; } }, 280);
+      }
+    }, 3400);
+  }
+
+  function say(text, tone = '', anchor = null){
     msgText.textContent = text;
     msgText.className = 'msg-text' + (tone ? ' ' + tone : '');
+    if(anchor) showBubble(anchor.x, anchor.y, text, tone);
   }
 
   function addItem(id){
     if(!state.inv.includes(id)){
-      state.inv.push(id);
-      sfx.pick();
-      renderInventory();
+      state.inv.push(id); sfx.pick(); renderInventory();
       if(state.activeZoom) refreshModalInv();
     }
   }
@@ -580,15 +705,13 @@
       clueBtn.classList.add('has-new');
     }
   }
-
-  function rejectWrongItem(reason){
-    sfx.wrong();
-    say(reason, 'warn');
+  function rejectWrongItem(reason, anchor = null){
+    sfx.wrong(); say(reason, 'warn', anchor);
     const sel = invRail.querySelector('.inv-item.selected');
     if(sel){ sel.classList.remove('shake'); void sel.offsetWidth; sel.classList.add('shake'); }
   }
 
-  function spawnRipple(e){
+  function tapPoint(e){
     const rect = sceneBox.getBoundingClientRect();
     let lx, ly;
     if(fakeLandscape){
@@ -599,37 +722,27 @@
       ly = e.clientY - rect.top;
     }
     const r = document.createElement('div');
-    r.className = 'ripple';
-    r.style.left = lx + 'px';
-    r.style.top = ly + 'px';
-    sceneBox.appendChild(r);
-    setTimeout(()=> r.remove(), 460);
+    r.className = 'ripple'; r.style.left = lx + 'px'; r.style.top = ly + 'px';
+    sceneBox.appendChild(r); setTimeout(()=> r.remove(), 460);
+    return { x: (lx / Math.max(1, sceneBox.clientWidth)) * 100, y: (ly / Math.max(1, sceneBox.clientHeight)) * 100 };
   }
 
-  /* Background click feedback */
   sceneImg.addEventListener('click', e => {
-    spawnRipple(e);
+    if(movedDist > 8) return;
+    const pt = tapPoint(e);
     if(state.selectedItem){
-      rejectWrongItem(`「${ITEMS[state.selectedItem].name}」在这里派不上用场。`);
+      rejectWrongItem(`「${ITEMS[state.selectedItem].name}」在这里派不上用场。`, pt);
       return;
     }
     sfx.tap();
     const lines = state.scene === 'room1'
-      ? [
-          '鼠尾草绿条纹壁纸摸起来带着旧卡纸的微粗糙感。',
-          '墙纸右边的淡淡茶渍，形状有点像一只闭着的眼睛。',
-          '安静得能听见阳光烤热木地板的轻微响声。'
-        ]
-      : [
-          '陶土红条纹壁纸在斜射的光里像一条不会褪色的舞台帷幕。',
-          '走廊里很暖，但踢脚线底下的风却是凉的。',
-          '老木板踩上去没有声音，仿佛你根本没有重量。'
-        ];
-    say(lines[state.wallTapIdx % lines.length]);
+      ? ['壁纸带着旧卡纸的微粗糙感。', '右边那块淡淡茶渍，像一只闭着的眼。', '安静得能听见阳光烤热地板的轻响。']
+      : ['陶土条纹壁纸像一条不褪色的幕布。', '走廊很暖，但踢脚线底下的风却是凉的。', '脚步落在老木板上，竟然没有一点声音。'];
+    say(lines[state.wallTapIdx % lines.length], '', pt);
     state.wallTapIdx++;
   });
 
-  /* ---------- Borderless Inventory Rail ---------- */
+  /* ---------- Inventory ---------- */
   function renderInventory(){
     invRail.innerHTML = '';
     state.inv.forEach(id => {
@@ -637,36 +750,30 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'inv-item' + (state.selectedItem === id ? ' selected' : '');
-      b.setAttribute('aria-label', it.name);
-      b.innerHTML = `${it.svg}<span class="inv-tip">${it.name}</span>`;
+      b.innerHTML = `${iconHTML(it, false)}<span class="inv-tip">${it.name}</span>`;
       b.addEventListener('click', e => {
-        e.stopPropagation();
-        sfx.tap();
+        e.stopPropagation(); sfx.tap();
         state.selectedItem = (state.selectedItem === id) ? null : id;
-        say(state.selectedItem ? `已拿起「${it.name}」，去点想交互的位置试试。` : `放下了「${it.name}」。`);
+        say(state.selectedItem ? `已拿起「${it.name}」，去点想交互的位置。` : `放下了「${it.name}」。`);
         renderInventory();
         if(state.activeZoom) refreshModalInv();
       });
       invRail.appendChild(b);
     });
   }
-
   function buildModalInv(){
     const wrap = document.createElement('div');
-    wrap.className = 'modal-inv';
-    wrap.id = 'modalInv';
-    if(state.inv.length === 0) return wrap;
+    wrap.className = 'modal-inv'; wrap.id = 'modalInv';
     state.inv.forEach(id => {
       const it = ITEMS[id];
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'm-slot' + (state.selectedItem === id ? ' selected' : '');
-      b.innerHTML = `${it.svg.replace(/width="32" height="32"/g, 'width="24" height="24"')}<span>${it.name}</span>`;
+      b.innerHTML = `${iconHTML(it, true)}<span>${it.name}</span>`;
       b.addEventListener('click', () => {
         sfx.tap();
         state.selectedItem = (state.selectedItem === id) ? null : id;
-        renderInventory();
-        refreshModalInv();
+        renderInventory(); refreshModalInv();
       });
       wrap.appendChild(b);
     });
@@ -674,22 +781,10 @@
   }
   function refreshModalInv(){
     const old = document.getElementById('modalInv');
-    if(!old) return;
-    old.replaceWith(buildModalInv());
+    if(old) old.replaceWith(buildModalInv());
   }
 
-  /* ---------- Modal helpers ---------- */
-  function openZoom(key, title, setupFn){
-    state.activeZoom = key;
-    zoomTitle.textContent = title;
-    zoomBody.innerHTML = '';
-    setupFn(zoomBody);
-    zoomModal.classList.add('show');
-  }
-  function closeZoom(){
-    state.activeZoom = null;
-    zoomModal.classList.remove('show');
-  }
+  /* ---------- Modal & Photo helper ---------- */
   function mkEl(tag, cls, html){
     const el = document.createElement(tag);
     if(cls) el.className = cls;
@@ -698,42 +793,58 @@
   }
   function mkBtn(label, cls, fn, disabled = false){
     const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'zbtn' + (cls ? ' ' + cls : '');
-    b.textContent = label;
-    b.disabled = disabled;
+    b.type = 'button'; b.className = 'zbtn' + (cls ? ' ' + cls : '');
+    b.textContent = label; b.disabled = disabled;
     if(fn) b.addEventListener('click', fn);
     return b;
   }
+  function mkPhotoStage(src, fallbackHtml = ''){
+    const stage = mkEl('div', 'zoom-stage');
+    const img = document.createElement('img');
+    img.src = src; img.alt = '';
+    img.onerror = () => {
+      img.remove();
+      if(fallbackHtml) stage.insertAdjacentHTML('afterbegin', fallbackHtml);
+    };
+    stage.appendChild(img);
+    return { stage, img };
+  }
+  function openZoom(key, title, setupFn){
+    clearBubble();
+    state.activeZoom = key;
+    zoomTitle.textContent = title;
+    zoomContent.innerHTML = '';
+    setupFn(zoomContent);
+    zoomModal.classList.add('show');
+  }
+  function closeZoom(){
+    state.activeZoom = null;
+    zoomModal.classList.remove('show');
+  }
 
   function transitionTo(nextScene, text){
-    closeZoom();
+    closeZoom(); clearBubble();
     fadeVeil.classList.add('show');
     setTimeout(()=>{
-      state.scene = nextScene;
-      state.selectedItem = null;
+      state.scene = nextScene; state.selectedItem = null; panY = 0;
       renderScene();
       if(text) say(text);
       setTimeout(()=> fadeVeil.classList.remove('show'), 80);
     }, 320);
   }
-  function goRoom1(){
-    sfx.creak();
-    transitionTo('room1', '你顺着门框退回了兔子屋。阳光还是刚才的位置。');
-  }
+  function goRoom1(){ sfx.creak(); transitionTo('room1', '你顺着门框退回了兔子屋。阳光还停在刚才的位置。'); }
 
   function addHotspot(left, top, width, height, label, onClick){
     const d = document.createElement('div');
     d.className = 'hotspot';
-    d.style.left = left + '%';
-    d.style.top = top + '%';
-    d.style.width = width + '%';
-    d.style.height = height + '%';
+    d.style.left = left + '%'; d.style.top = top + '%';
+    d.style.width = width + '%'; d.style.height = height + '%';
     d.dataset.label = label;
     d.addEventListener('click', e => {
+      if(movedDist > 8) return;
       e.stopPropagation();
-      spawnRipple(e);
-      onClick();
+      const pt = tapPoint(e);
+      onClick({ x: left + width / 2, y: top + Math.min(height * 0.45, 16) }, pt);
     });
     hotspots.appendChild(d);
   }
@@ -741,130 +852,109 @@
   /* ---------- Scene Renderer ---------- */
   function renderScene(){
     hotspots.innerHTML = '';
+    clearBubble();
     if(state.scene === 'room1'){
       sceneTitle.textContent = '晴天旧屋';
       sceneSub.textContent = '兔子屋';
       backChip.style.display = 'none';
       const src = state.drawerOpen ? 'assets/room1_open.png' : 'assets/room1_base.png';
-      sceneImg.src = src;
-      ambientBg.src = src;
+      sceneImg.src = src; ambientBg.src = src;
 
-      addHotspot(6, 6, 24, 41, '兔子画像', ()=>{
+      addHotspot(6, 6, 24, 41, '兔子画像', a => {
         if(state.selectedItem){
           rejectWrongItem(state.selectedItem === 'scissors'
-            ? '剪刀贴近油画时，兔子仿佛往后缩了一下——先别划破它。'
-            : `「${ITEMS[state.selectedItem].name}」对挂画没什么作用。`);
+            ? '剪刀贴近油画时，兔子往后缩了一下——先别划破它。'
+            : `「${ITEMS[state.selectedItem].name}」对挂画没什么作用。`, a);
           return;
         }
         sfx.tap(); zoomRabbit();
       });
-      addHotspot(10, 44, 14, 14, '青花茶杯', ()=>{
-        if(state.selectedItem){
-          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」碰在瓷杯上叮了一声，放进去不太合适。`);
-          return;
-        }
+      addHotspot(10, 44, 14, 14, '青花茶杯', a => {
+        if(state.selectedItem){ rejectWrongItem(`「${ITEMS[state.selectedItem].name}」放不进茶杯里。`, a); return; }
         sfx.tap(); zoomTeacup();
       });
-      addHotspot(24, 49, 13, 9, '黄铜剪刀', ()=>{
-        if(state.selectedItem){
-          rejectWrongItem('先放下手里的东西，再空手拿剪刀吧。');
-          return;
-        }
+      addHotspot(24, 49, 13, 9, '黄铜剪刀', a => {
+        if(state.selectedItem){ rejectWrongItem('先放下手里的东西，再空手拿剪刀吧。', a); return; }
         if(!state.inv.includes('scissors') && !state.threadSnipped && !state.buttonCut){
           addItem('scissors');
-          say('你收起了「黄铜剪刀」。奇怪的是，木桌上似乎还留着一道淡淡的压痕。');
+          say('收起了「黄铜剪刀」——可木桌上仍留着一道淡淡的压痕。', '', a);
         }else{
-          say('剪刀已经在你的随身物品里了。桌面那道印子像画上去的一样。', 'eerie');
+          say('桌面那道印子，像画在纸上一样。', 'eerie', a);
         }
       });
-      addHotspot(9, 59, 25, 15, state.drawerOpen ? '抽屉' : '抽屉(关)', ()=>{
+      addHotspot(9, 59, 25, 15, state.drawerOpen ? '抽屉' : '抽屉(关)', a => {
         if(!state.drawerOpen){
-          if(state.selectedItem){
-            rejectWrongItem('先放下手里的东西，再拉开抽屉吧。');
-            return;
-          }
-          state.drawerOpen = true;
-          sfx.creak();
-          renderScene();
-          say('你轻轻拉开了抽屉。——身后墙上的兔子画像，似乎在同一秒把视线偏了过来。', 'eerie');
+          if(state.selectedItem){ rejectWrongItem('先放下手里的东西，再拉开抽屉吧。', a); return; }
+          state.drawerOpen = true; sfx.creak(); renderScene();
+          say('拉开抽屉的同一秒——头顶的兔子画像把视线偏了过来。', 'eerie', { x: 18, y: 26 });
           return;
         }
         sfx.tap(); zoomDrawer();
       });
-      addHotspot(42, 2, 37, 61, '拱窗与云', ()=>{
-        if(state.selectedItem){
-          rejectWrongItem('窗户封死了，手里的东西伸不出去。');
-          return;
-        }
+      addHotspot(42, 2, 37, 61, '拱窗与云', a => {
+        if(state.selectedItem){ rejectWrongItem('窗户封死了，东西伸不出去。', a); return; }
         sfx.tap(); zoomWindow();
       });
-      addHotspot(85, 70, 8, 13, '钥匙孔', ()=>{
+      addHotspot(85, 70, 8, 13, '钥匙孔', a => {
         if(state.selectedItem === 'key'){
           sfx.bell();
-          addClue('c_enter', '用黄铜钥匙打开了踢脚线的暗门，穿进了陶土老钟走廊。');
-          transitionTo('hall', '黄铜钥匙刚好转过半圈。墙纸像折纸一样无声敞开，你踏进了另一条走廊。');
-        } else if(state.selectedItem === 'scissors'){
-          rejectWrongItem('剪刀尖太宽了，插不进这个小钥匙孔。');
-        } else if(state.selectedItem){
-          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」和钥匙孔的形状完全对不上。`);
-        } else {
+          addClue('c_enter', '用黄铜钥匙打开了踢脚线暗门，穿进了陶土老钟走廊。');
+          transitionTo('hall', '黄铜钥匙转过半圈，墙纸像折纸一样无声敞开。');
+        }else if(state.selectedItem === 'scissors'){
+          rejectWrongItem('剪刀尖太宽了，插不进这个小钥匙孔。', a);
+        }else if(state.selectedItem){
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」和钥匙孔对不上。`, a);
+        }else{
           sfx.tap(); zoomKeyhole();
         }
       });
-      addHotspot(18, 89, 64, 11, '地毯边缘', ()=>{
-        if(state.selectedItem){
-          rejectWrongItem('不用拿道具压地毯，空手掀一角看看就行。');
-          return;
-        }
+      addHotspot(18, 89, 64, 11, '地毯边缘', a => {
+        if(state.selectedItem){ rejectWrongItem('空手掀开地毯一角看看就行。', a); return; }
         sfx.tap(); zoomRug();
       });
-    } else {
+    }else{
       sceneTitle.textContent = '老钟走廊';
       sceneSub.textContent = '陶土走廊';
       backChip.style.display = 'block';
       const src = state.doorOpen ? 'assets/hall_door.png' : 'assets/hall_base.png';
-      sceneImg.src = src;
-      ambientBg.src = src;
+      sceneImg.src = src; ambientBg.src = src;
 
-      addHotspot(0, 9, 13, 29, '小屋挂画', ()=>{
-        if(state.selectedItem){ rejectWrongItem(`「${ITEMS[state.selectedItem].name}」碰不到画里的小屋。`); return; }
+      addHotspot(0, 9, 13, 29, '小屋挂画', a => {
+        if(state.selectedItem){ rejectWrongItem('碰不到画里的小屋。', a); return; }
         sfx.tap(); zoomHousePaint();
       });
-      addHotspot(0, 38, 12, 25, '花瓶蕾丝', ()=>{
-        if(state.selectedItem){ rejectWrongItem(`「${ITEMS[state.selectedItem].name}」不需要插进花瓶里。`); return; }
+      addHotspot(0, 38, 12, 25, '花瓶蕾丝', a => {
+        if(state.selectedItem){ rejectWrongItem('不需要插进花瓶里。', a); return; }
         sfx.tap(); zoomVase();
       });
-      addHotspot(18, 12, 23, 25, '老钟表盘', ()=>{
-        if(state.selectedItem){ rejectWrongItem('表盘玻璃后面有可以拨动的指针，先空手点开看看吧。'); return; }
+      addHotspot(18, 12, 23, 25, '老钟表盘', a => {
+        if(state.selectedItem){ rejectWrongItem('先空手点开表盘，看看指针能不能拨动。', a); return; }
         sfx.tap(); zoomClockFace();
       });
-      addHotspot(22, 41, 15, 32, '钟摆发条柜', ()=>{
+      addHotspot(22, 41, 15, 32, '钟摆发条柜', a => {
         if(state.selectedItem && state.selectedItem !== 'winder'){
-          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」塞不进这个齿轮发条孔。`);
-          return;
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」塞不进齿轮发条孔。`, a); return;
         }
         sfx.tap(); zoomPendulum();
       });
-      addHotspot(47, 12, 21, 29, '花卉挂画', ()=>{
-        if(state.selectedItem){ rejectWrongItem(`先放下「${ITEMS[state.selectedItem].name}」，再凑近看这幅画吧。`); return; }
+      addHotspot(47, 12, 21, 29, '花卉挂画', a => {
+        if(state.selectedItem){ rejectWrongItem('先放下道具，再凑近看这幅画吧。', a); return; }
         sfx.tap(); zoomFlowerPaint();
       });
-      addHotspot(45, 66, 20, 23, '天鹅绒圆凳', ()=>{
+      addHotspot(45, 66, 20, 23, '天鹅绒圆凳', a => {
         if(state.selectedItem && state.selectedItem !== 'scissors'){
-          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」弄不断圆凳边缘的红线。`);
-          return;
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」弄不断圆凳上的红线。`, a); return;
         }
         sfx.tap(); zoomStool();
       });
-      addHotspot(69, 52, 22, 34, state.doorOpen ? '贴地小门' : '小门(锁)', ()=>{
+      addHotspot(69, 52, 22, 34, state.doorOpen ? '贴地小门' : '小门(锁)', a => {
         if(!state.doorOpen){
           if(state.selectedItem === 'key'){
-            rejectWrongItem('这扇小门没有钥匙孔——门缝像是从里面被钟声拴住了。');
+            rejectWrongItem('没有钥匙孔——像是被钟声从里面拴住了。', a);
           }else if(state.selectedItem){
-            rejectWrongItem(`「${ITEMS[state.selectedItem].name}」打不开这扇门。先看看墙上的老钟吧。`);
+            rejectWrongItem(`「${ITEMS[state.selectedItem].name}」打不开这扇门。先看看老钟吧。`, a);
           }else{
-            sfx.wrong();
-            say('小木门纹丝不动。门后传来极轻的“咔哒、咔哒”声，节奏像卡住的钟表。', 'eerie');
+            sfx.wrong(); say('门后传来极轻的“咔哒、咔哒”，节奏像卡住的钟。', 'eerie', a);
           }
           return;
         }
@@ -872,80 +962,61 @@
       });
       addHotspot(93, 4, 7, 84, '返回', goRoom1);
     }
-    renderInventory();
-    fitScene();
+    renderInventory(); fitScene();
   }
 
-  /* ---------- Zoom Modals ---------- */
+  /* ---------- Zoom Close-Ups (powered by real gpt-image-2 illustrations!) ---------- */
   function zoomRabbit(){
-    openZoom('rabbit', '兔子画像 · 特写', body => {
-      const eyeShift = state.drawerOpen ? 5 : -2;
-      const tiltStyle = state.rabbitTilted ? 'transform:rotate(-8deg) translateX(18px)' : '';
-      const stage = mkEl('div', 'zoom-stage', `
-        ${state.rabbitTilted ? `<div style="position:absolute;left:14px;top:32%;text-align:left;font-size:12px;color:#ffd0dc;line-height:1.7;background:#3a1822;padding:8px 10px;border:1px dashed #c87086;border-radius:6px">画背铅笔痕：<br><b>「先听老钟，<br>再看门缝。」</b></div>` : ''}
-        <svg viewBox="0 0 180 210" width="160" height="186" style="transition:transform .45s ease;${tiltStyle}">
-          <ellipse cx="90" cy="105" rx="74" ry="92" fill="#8b653c" stroke="#4f3720" stroke-width="5"/>
-          <ellipse cx="90" cy="105" rx="62" ry="79" fill="#3a332b" stroke="#c79e5e" stroke-width="2.5"/>
-          <ellipse cx="76" cy="54" rx="10" ry="28" fill="#c9baa4" transform="rotate(-8 76 54)"/>
-          <ellipse cx="102" cy="52" rx="10" ry="28" fill="#c9baa4" transform="rotate(8 102 52)"/>
-          <path d="M52 174 Q90 132 128 174 Z" fill="#2d2926"/>
-          <polygon points="81,134 99,134 90,145" fill="#4f433d"/>
-          <ellipse cx="90" cy="106" rx="28" ry="30" fill="#d3c4ad"/>
-          <circle cx="80" cy="102" r="6.5" fill="#fffdf6" stroke="#3a2f26" stroke-width="1.5"/>
-          <circle cx="${80 + eyeShift}" cy="102" r="3.4" fill="#1b1412"/>
-          <circle cx="105" cy="102" r="6" fill="#fffdf6" stroke="#3a2f26" stroke-width="1.5"/>
-          <circle cx="${105 + eyeShift}" cy="102" r="3.2" fill="#1b1412"/>
-          <ellipse cx="93" cy="116" rx="4" ry="2.5" fill="#8f635e"/>
-        </svg>
-      `);
-      body.appendChild(stage);
-      body.appendChild(mkEl('div', 'zoom-text', state.drawerOpen
-        ? '它的眼珠一直斜向右方，像在安静盯着你手里拿的东西。'
-        : '画里的兔子穿戴整齐，眼神安静地望向别处。画框似乎有点松动。'));
+    openZoom('rabbit', '兔子画像', c => {
+      const { stage, img } = mkPhotoStage('assets/zoom_rabbit.png', '<div style="color:#d8c3ab;font-size:12px">请上传 assets/zoom_rabbit.png</div>');
+      if(state.rabbitTilted){
+        img.style.transform = 'rotate(-7deg) translateX(28%)';
+        stage.appendChild(mkEl('div', 'back-note-float', '画背铅笔痕：<br><b>「先听老钟，<br>再看门缝。」</b>'));
+      }
+      c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(mkEl('div', 'zoom-text', state.drawerOpen
+        ? '它的眼珠正死死斜向右方，像在安静注视你拿起的每一样东西。'
+        : '戴领结的兔子先生显得格外规矩。画框边缘似乎有点松动。'));
       const acts = mkEl('div', 'zoom-actions');
-      acts.appendChild(mkBtn(state.rabbitTilted ? '扶正画框' : '拨歪画框看看背后', '', ()=>{
-        state.rabbitTilted = !state.rabbitTilted;
-        sfx.creak();
+      acts.appendChild(mkBtn(state.rabbitTilted ? '扶正画框' : '拨歪看背后', '', ()=>{
+        state.rabbitTilted = !state.rabbitTilted; sfx.creak();
         if(state.rabbitTilted) addClue('egg_rabbit', '【画框背后】铅笔写着：“先听老钟，再看门缝。”', true);
         zoomRabbit();
       }));
       acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomTeacup(){
-    openZoom('teacup', '青花茶杯 · 俯视', body => {
-      const levels = ['#c9a984','#b7936c','#9e7a55','transparent'];
-      const r = [34,26,16,0][state.teaSips];
-      const clueSvg = state.teaSips === 3
-        ? `<text x="100" y="96" text-anchor="middle" fill="#7f2136" font-size="14" font-weight="bold">短针 → Ⅳ</text>
-           <text x="100" y="114" text-anchor="middle" fill="#7f2136" font-size="11">( 4 点 )</text>`
-        : '';
+    openZoom('teacup', '青花茶杯', c => {
+      const { stage } = mkPhotoStage('assets/zoom_teacup.png', '<div style="color:#d8c3ab;font-size:12px">请上传 assets/zoom_teacup.png</div>');
+      const alpha = [0.68, 0.42, 0.16, 0][state.teaSips];
+      const veil = mkEl('div', 'tea-veil');
+      if(alpha > 0){
+        veil.style.background = `radial-gradient(circle,rgba(128,84,46,${alpha}) 0%,rgba(92,58,32,${alpha}) 80%,transparent 100%)`;
+      }
+      if(state.teaSips === 3){
+        veil.innerHTML = `<div style="background:rgba(246,236,216,.88);border:1.5px solid #8f273e;border-radius:50%;width:72px;height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8f273e;font-weight:700;font-family:Georgia,serif;box-shadow:0 2px 10px rgba(0,0,0,.3)"><span style="font-size:12px">短针 → Ⅳ</span><span style="font-size:10px">(4点)</span></div>`;
+      }
+      stage.appendChild(veil);
+      c.appendChild(stage);
       const msgs = [
-        '青花瓷杯里还留着温热的红茶，茶面微微泛着涟漪。',
-        '你轻抿了一口，茶味甘甜，却带一点点陈年纸张的味道。',
-        '杯底快露出来了，似乎隐约透出一行深红釉彩。',
-        '茶已经喝尽。杯底烧着一行记号：短针 → Ⅳ（4 点）。'
+        '瓷杯里的温茶荡着微弱的琥珀光，底下似乎沉着一点红釉。',
+        '第一口微甜，带着一点陈年纸张的香气。',
+        '茶面快退干了，杯底字迹已经露出一角。',
+        '茶已喝尽。杯底烧着清晰的记号：短针 → Ⅳ（4 点）。'
       ];
-      body.appendChild(mkEl('div', 'zoom-stage paper', `
-        <svg viewBox="0 0 200 180" width="180" height="162">
-          <ellipse cx="100" cy="96" rx="76" ry="70" fill="#e9e0ce" stroke="#6f8799" stroke-width="3"/>
-          <circle cx="100" cy="96" r="56" fill="#fffaf0" stroke="#4f6c82" stroke-width="5"/>
-          <circle cx="100" cy="96" r="46" fill="#f7f1e3" stroke="#9ab0bd" stroke-width="1.5" stroke-dasharray="6 4"/>
-          ${clueSvg}
-          ${r > 0 ? `<circle cx="100" cy="96" r="${r}" fill="${levels[state.teaSips]}" opacity="0.88"/>` : ''}
-          ${r > 0 ? `<ellipse cx="92" cy="88" rx="${Math.max(4,r*0.32)}" ry="5" fill="#fff" opacity="0.3"/>` : ''}
-        </svg>
-      `));
-      body.appendChild(mkEl('div', 'zoom-text', msgs[state.teaSips]));
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(mkEl('div', 'zoom-text', msgs[state.teaSips]));
       const acts = mkEl('div', 'zoom-actions');
       if(state.teaSips < 3){
         acts.appendChild(mkBtn(`喝一口茶 (${state.teaSips}/3)`, '', ()=>{
           state.teaSips++; sfx.sip();
           if(state.teaSips === 3){
             addClue('c_hour', '【茶杯杯底】短针（时针）→ Ⅳ（4 点）。');
-            say('杯底露出一行暗红小字：短针 → Ⅳ（4 点）。已记入线索。', 'eerie');
+            say('杯底露出一行暗红小字：短针 → Ⅳ（4 点）。', 'eerie');
           }
           zoomTeacup();
         }));
@@ -953,239 +1024,199 @@
         acts.appendChild(mkBtn('线索已记下', 'sage', null, true));
       }
       acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomDrawer(){
-    openZoom('drawer', '木桌抽屉 · 内部', body => {
-      body.appendChild(buildModalInv());
+    openZoom('drawer', '木桌抽屉', c => {
+      const { stage } = mkPhotoStage('assets/zoom_drawer.png', '<div style="color:#d8c3ab;font-size:12px">请上传 assets/zoom_drawer.png</div>');
       const hasKey = state.inv.includes('key');
-      const stage = mkEl('div', 'zoom-stage');
-      const tray = mkEl('div', '');
-      tray.style.cssText = 'width:100%;height:142px;background:#3a271c;border:4px solid #6b4b38;border-radius:6px;display:flex;align-items:center;justify-content:space-around;padding:10px;box-shadow:inset 0 12px 24px rgba(0,0,0,.6)';
-
-      const keyBtn = document.createElement('button');
-      keyBtn.type = 'button';
-      keyBtn.style.cssText = `background:none;border:1.5px dashed ${hasKey?'#5e4638':'#d49852'};border-radius:10px;padding:12px 14px;color:#ffe6bf;cursor:pointer;font-size:12.5px;min-width:110px`;
-      keyBtn.innerHTML = hasKey
-        ? '<span style="opacity:.45">空荡的压痕</span>'
-        : `<div style="margin-bottom:4px;display:flex;justify-content:center">${ITEMS.key.svg}</div><b>黄铜钥匙</b><br><span style="font-size:10.5px;color:#d8b88a">点击拾取</span>`;
-      keyBtn.addEventListener('click', ()=>{
+      const keyZone = mkEl('div', 'overlay-zone', `<span class="oz-tag">${hasKey ? '已拾取' : '拾取钥匙'}</span>`);
+      keyZone.style.cssText += 'left:8%;top:22%;width:38%;height:56%;';
+      if(hasKey) keyZone.style.borderColor = 'transparent';
+      keyZone.addEventListener('click', ()=>{
         if(state.inv.includes('key')){ sfx.tap(); return; }
-        addItem('key');
-        say('拿到了「黄铜钥匙」。选中它，去开右下角墙脚的钥匙孔。');
+        addItem('key'); say('拿到了「黄铜钥匙」。选中它去开右下角墙脚的钥匙孔。');
         zoomDrawer();
       });
 
-      const knotBtn = document.createElement('button');
-      knotBtn.type = 'button';
-      knotBtn.style.cssText = `background:none;border:1.5px dashed ${state.threadSnipped?'#5e4638':'#b85068'};border-radius:10px;padding:12px 14px;color:#ffd0dc;cursor:pointer;font-size:12.5px;min-width:110px`;
-      knotBtn.innerHTML = state.threadSnipped
-        ? '<span style="opacity:.45">散开的断红线</span>'
-        : '<div style="font-size:26px;margin-bottom:4px;color:#d44662">❋</div><b>缠紧的红线团</b><br><span style="font-size:10.5px;color:#d89ba8">似乎裹着硬物</span>';
-      knotBtn.addEventListener('click', ()=>{
+      const knotZone = mkEl('div', 'overlay-zone', `<span class="oz-tag">${state.threadSnipped ? '已剪开' : '红线团'}</span>`);
+      knotZone.style.cssText += 'left:53%;top:22%;width:39%;height:56%;';
+      if(state.threadSnipped) knotZone.style.borderColor = 'transparent';
+      knotZone.addEventListener('click', ()=>{
         if(state.threadSnipped){ sfx.tap(); return; }
         if(state.selectedItem === 'scissors'){
-          state.threadSnipped = true;
-          sfx.snip();
-          addItem('winder');
-          addClue('c_winder', '剪开抽屉里的红线团，得到了「发条小栓」。');
-          say('咔嚓！红线团里掉出一枚「发条小栓」。', 'eerie');
+          state.threadSnipped = true; sfx.snip(); addItem('winder');
+          addClue('c_winder', '剪开抽屉红线团，得到了「发条小栓」。');
+          say('咔嚓！红线团里掉出一枚黄铜「发条小栓」。', 'eerie');
           zoomDrawer();
         }else if(state.selectedItem){
           rejectWrongItem(`「${ITEMS[state.selectedItem].name}」割不断打死结的红线。`);
         }else{
-          sfx.wrong();
-          say('红线缠得死紧，徒手扯不开。先在上方选中剪刀再试试。', 'warn');
+          sfx.wrong(); say('红线缠得死紧。先在右侧选中「黄铜剪刀」再剪。', 'warn');
         }
       });
+      stage.appendChild(keyZone); stage.appendChild(knotZone);
+      c.appendChild(stage);
 
-      tray.appendChild(keyBtn);
-      tray.appendChild(knotBtn);
-      stage.appendChild(tray);
-      body.appendChild(stage);
-      body.appendChild(mkEl('div', 'zoom-text', state.threadSnipped
-        ? '红线已经被剪断，里面裹着的黄铜发条小栓收好了。'
-        : '暗格里散发着潮湿木头味。右侧红线团里好像裹着一颗小小的金属零件。'));
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(buildModalInv());
+      side.appendChild(mkEl('div', 'zoom-text', state.threadSnipped
+        ? '红线已经被剪断，里面裹着的那枚黄铜发条小栓收好了。'
+        : '暗格里左侧躺着一把旧钥匙，右侧红线团里裹着一点黄铜光泽。'));
       const acts = mkEl('div', 'zoom-actions');
       acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomWindow(){
-    const states = [
-      { eye:'circle', mouth:'M70 84 Q90 98 110 84', sky:'#6d9cb0', note:'纸云朵安静地微笑着，天空像用蜡笔涂匀了一样没有一丝风。' },
-      { eye:'circle', mouth:'M66 83 Q90 103 114 83', sky:'#628d9f', note:'云朵的笑似乎宽了一点点。玻璃内侧隐约起了一层白雾。' },
-      { eye:'button', mouth:'M64 82 Q90 108 116 82', sky:'#475e6b', note:'它的眼睛变成了两枚黑纽扣！窗外其实根本不是晴天。' }
+    const useButtonImg = state.cloudStage >= 2;
+    const notes = [
+      '纸云朵安静地微笑着，天空像用蜡笔涂匀了一样没有一丝风。',
+      '云朵的笑似乎宽了一点点，玻璃内侧起了一层薄雾。',
+      '……你再敲第三下时，它的两只眼睛变成了缝着红线的黑纽扣。'
     ];
-    const st = states[Math.min(2, state.cloudStage)];
-    const eyeSvg = st.eye === 'button'
-      ? `<circle cx="76" cy="70" r="6" fill="#1d181a" stroke="#5e2130" stroke-width="1.5"/>
-         <path d="M73 67 L79 73 M79 67 L73 73" stroke="#d44662" stroke-width="1.5"/>
-         <circle cx="104" cy="70" r="6" fill="#1d181a" stroke="#5e2130" stroke-width="1.5"/>
-         <path d="M101 67 L107 73 M107 67 L101 73" stroke="#d44662" stroke-width="1.5"/>`
-      : `<circle cx="76" cy="70" r="4.5" fill="#3a2f26"/><circle cx="104" cy="70" r="4.5" fill="#3a2f26"/>`;
     const tap = () => {
       if(state.cloudStage < 2){
         state.cloudStage++;
         sfx[state.cloudStage === 2 ? 'eerie' : 'tap']();
-        if(state.cloudStage === 2) addClue('egg_cloud', '【假晴天】敲窗三下后，微笑的纸云露出了缝着红线的黑纽扣眼。', true);
+        if(state.cloudStage === 2) addClue('egg_cloud', '【假晴天】敲窗三下后，微笑纸云露出了缝红线的黑纽扣眼。', true);
       }else sfx.eerie();
       zoomWindow();
     };
-    openZoom('window', '拱窗与纸云 · 特写', body => {
-      const stage = mkEl('div', 'zoom-stage', `
-        <svg viewBox="0 0 180 140" width="186" height="142">
-          <path d="M40 94 H140 C152 94 158 84 152 74 C148 66 138 64 132 68 C128 50 112 40 96 48 C84 36 62 42 58 60 C46 58 34 66 36 78 C36 86 38 94 40 94 Z" fill="#efe4d0" stroke="#7d6e5e" stroke-width="2.5"/>
-          ${eyeSvg}
-          <path d="${st.mouth}" fill="none" stroke="#3a2f26" stroke-width="3" stroke-linecap="round"/>
-        </svg>
-      `);
-      stage.style.background = st.sky;
+    openZoom('window', '拱窗与纸云', c => {
+      const { stage, img } = mkPhotoStage(useButtonImg ? 'assets/zoom_cloud.png' : 'assets/room1_base.png');
+      if(!useButtonImg){
+        img.style.objectPosition = '68% 24%';
+        img.style.transform = 'scale(2.15)';
+        img.style.transformOrigin = '68% 24%';
+      }
       stage.style.cursor = 'pointer';
       stage.addEventListener('click', tap);
-      body.appendChild(stage);
-      body.appendChild(mkEl('div', 'zoom-text', st.note));
+      c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(mkEl('div', 'zoom-text', notes[Math.min(2, state.cloudStage)]));
       const acts = mkEl('div', 'zoom-actions');
       acts.appendChild(mkBtn('敲敲窗玻璃', '', tap));
       acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomKeyhole(){
-    openZoom('keyhole', '踢脚线黄铜钥匙孔', body => {
-      body.appendChild(mkEl('div', 'zoom-stage', `
-        <svg viewBox="0 0 120 150" width="108" height="134">
-          <path d="M26 24 Q60 4 94 24 V126 Q60 146 26 126 Z" fill="#b88d48" stroke="#5e431a" stroke-width="4"/>
-          <circle cx="60" cy="64" r="15" fill="#120c0b"/>
-          <path d="M51 74 L46 112 H74 L69 74 Z" fill="#120c0b"/>
-          <circle cx="60" cy="64" r="3.2" fill="#d8b98a" opacity=".28"/>
-        </svg>
-      `));
-      body.appendChild(mkEl('div', 'zoom-text', '孔洞里黑沉沉的，凑近时能感觉到另一侧有一缕微风。你需要一把尺寸正好的钥匙。'));
-      const acts = mkEl('div', 'zoom-actions');
-      acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+    openZoom('keyhole', '黄铜钥匙孔', c => {
+      const { stage, img } = mkPhotoStage('assets/room1_base.png');
+      img.style.objectPosition = '90% 78%';
+      img.style.transform = 'scale(4.2)';
+      img.style.transformOrigin = '91% 78%';
+      c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(mkEl('div', 'zoom-text', '孔洞里黑沉沉的，凑近时能感觉到另一侧漏出一缕带着木香的微风。你需要一把尺寸正好的钥匙。'));
+      const acts = mkEl('div', 'zoom-actions'); acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomRug(){
     if(!state.rugPeeked){
-      state.rugPeeked = true;
-      sfx.creak();
+      state.rugPeeked = true; sfx.creak();
       addClue('egg_rug', '【地毯底下】木板刻着：“NO.47 — 别信一直笑着的东西。”', true);
     }
-    openZoom('rug', '掀起地毯一角', body => {
+    openZoom('rug', '地毯边缘', c => {
       const stage = mkEl('div', 'zoom-stage', `
-        <div style="border:2px dashed #8a6d58;padding:16px 14px;border-radius:8px;color:#ead4bc;font-family:ui-monospace,monospace;font-size:13px;line-height:1.85">
-          木板上的细小刻痕：<br>
-          <b style="color:#ffadc4">「 NO.47 — 别信一直笑着的东西。」</b>
+        <div style="border:1.5px dashed #a8825b;padding:16px 14px;border-radius:7px;color:#edd8be;font-family:Georgia,serif;font-size:13px;line-height:1.9;text-align:center;background:#261a14;margin:10px">
+          木地板上的细小刻痕<br>
+          <b style="color:#ffbdce">「 NO.47 — 别信一直笑着的东西。」</b>
         </div>
       `);
-      stage.style.background = '#332319';
-      body.appendChild(stage);
-      body.appendChild(mkEl('div', 'zoom-text', '地毯缝隙里还压着几根干枯的暗红线头，早已褪色发硬。'));
-      const acts = mkEl('div', 'zoom-actions');
-      acts.appendChild(mkBtn('铺回去', 'ghost', closeZoom));
-      body.appendChild(acts);
+      c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(mkEl('div', 'zoom-text', '掀开地毯一角，缝隙里还压着几根干硬褪色的暗红线头。'));
+      const acts = mkEl('div', 'zoom-actions'); acts.appendChild(mkBtn('铺回去', 'ghost', closeZoom));
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomHousePaint(){
     if(!state.houseFlicker){
-      state.houseFlicker = true;
-      sfx.tap();
+      state.houseFlicker = true; sfx.tap();
       addClue('egg_house', '【小屋挂画】画里的窗亮着微光，窗边站着一个拿剪刀的小影子。', true);
     }
-    openZoom('house', '小屋挂画 · 特写', body => {
-      body.appendChild(mkEl('div', 'zoom-stage paper', `
-        <svg viewBox="0 0 180 140" width="176" height="136">
-          <rect x="0" y="0" width="180" height="140" fill="#9fb0ad"/>
-          <path d="M0 98 Q90 80 180 98 V140 H0 Z" fill="#63704d"/>
-          <rect x="52" y="64" width="76" height="52" fill="#e6d6bc" stroke="#594638" stroke-width="2.5"/>
-          <polygon points="40,66 90,30 140,66" fill="#9e533e" stroke="#4a2c22" stroke-width="2.5"/>
-          <rect x="82" y="86" width="18" height="30" fill="#694636"/>
-          <rect x="60" y="76" width="14" height="14" fill="#ffd98a"/>
-          <rect x="106" y="76" width="14" height="14" fill="#ffd98a"/>
-          <path d="M113 78 V90" stroke="#2d1a14" stroke-width="2"/>
-        </svg>
-      `));
-      body.appendChild(mkEl('div', 'zoom-text', '你越盯越觉得这栋画里的小屋像你此刻所在的房间——只是从外面看过来。'));
-      const acts = mkEl('div', 'zoom-actions');
-      acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+    openZoom('house', '小屋挂画', c => {
+      const { stage, img } = mkPhotoStage('assets/hall_base.png');
+      img.style.objectPosition = '5% 22%';
+      img.style.transform = 'scale(3.6)';
+      img.style.transformOrigin = '5% 22%';
+      c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(mkEl('div', 'zoom-text', '越盯越觉得这栋画里的小屋像你此刻所在的房间——只是从外面冷冷看着里面。'));
+      const acts = mkEl('div', 'zoom-actions'); acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomVase(){
     if(!state.vaseChecked){
-      state.vaseChecked = true;
-      sfx.tap();
-      addClue('c_lace', '【蕾丝桌布下】撕碎的纸角：“红线断了，就得找颗扣子缝上——或者剪断。”');
+      state.vaseChecked = true; sfx.tap();
+      addClue('c_lace', '【蕾丝桌布下】撕碎纸角：“红线断了，就得找颗扣子缝上——或者剪断。”');
     }
-    openZoom('vase', '蕾丝桌布与瓷瓶', body => {
-      body.appendChild(mkEl('div', 'zoom-stage paper', `
-        <div style="font-size:13.5px;line-height:1.9;color:#5a3b34;border:1.5px dashed #a88875;padding:14px 16px;border-radius:8px;background:#fffaf0">
+    openZoom('vase', '蕾丝桌布与花瓶', c => {
+      const stage = mkEl('div', 'zoom-stage paper', `
+        <div style="font-size:13px;line-height:1.9;color:#54362e;border:1.5px dashed #a88875;padding:14px 16px;border-radius:7px;background:#fcf5e8;margin:12px;font-family:Georgia,serif;text-align:center">
           压在花瓶底下的半张纸角：<br>
-          <b style="color:#872238">“红线不能一直敞着。<br>若门开了缝，记得拿颗扣子缝好——<br>或者，彻底剪断它。”</b>
+          <b style="color:#872238">“红线不能一直敞着。<br>若门开了缝，找颗扣子缝好——<br>或者，彻底剪断它。”</b>
         </div>
-      `));
-      body.appendChild(mkEl('div', 'zoom-text', '花瓶里插着几朵鲜红纸花，摸上去没有一点水分。'));
-      const acts = mkEl('div', 'zoom-actions');
-      acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+      `);
+      c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(mkEl('div', 'zoom-text', '瓷瓶里插着几朵鲜红的纸花，摸上去没有一点水分。'));
+      const acts = mkEl('div', 'zoom-actions'); acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomFlowerPaint(){
     const peel = () => {
       if(state.paintPeeled) return;
-      state.paintPeeled = true;
-      sfx.creak();
+      state.paintPeeled = true; sfx.creak();
       addClue('c_min', '【花卉画翘角】长针（分针）→ Ⅴ（25 分）。');
-      say('掀开画角，下面藏着记号：长针 → Ⅴ（25 分）。已记入线索。', 'eerie');
+      say('掀开画角，底下藏着记号：长针 → Ⅴ（25 分）。', 'eerie');
       zoomFlowerPaint();
     };
-    openZoom('flower', '椭圆花卉挂画 · 特写', body => {
-      const stage = mkEl('div', 'zoom-stage paper', `
-        <svg viewBox="0 0 180 200" width="156" height="174" style="cursor:pointer">
-          <ellipse cx="90" cy="100" rx="76" ry="88" fill="#8b663c" stroke="#4f3720" stroke-width="5"/>
-          <ellipse cx="90" cy="100" rx="64" ry="76" fill="#e9decb" stroke="#c79e5e" stroke-width="2"/>
-          <circle cx="76" cy="74" r="18" fill="#c2594a"/>
-          <circle cx="108" cy="96" r="15" fill="#b34b3d"/>
-          <circle cx="80" cy="116" r="14" fill="#cb6756"/>
-          <path d="M76 92 Q86 128 96 154" fill="none" stroke="#5e7356" stroke-width="3"/>
-          ${state.paintPeeled
-            ? `<rect x="44" y="128" width="92" height="32" rx="4" fill="#3a1822" stroke="#c87086" stroke-width="1.5"/>
-               <text x="90" y="149" text-anchor="middle" fill="#ffe0e8" font-size="13" font-weight="bold">长针 → Ⅴ (25)</text>`
-            : `<polygon points="104,132 138,132 128,162" fill="#d9c6a9" stroke="#7d644c" stroke-width="1.5"/>
-               <text x="120" y="150" text-anchor="middle" fill="#634b35" font-size="10">翘角</text>`}
-        </svg>
-      `);
-      stage.addEventListener('click', peel);
-      body.appendChild(stage);
-      body.appendChild(mkEl('div', 'zoom-text', state.paintPeeled
-        ? '撕开翘角后，底下赫然写着：长针（分针）→ Ⅴ（25 分）。'
-        : '画布右下角似乎翘起了一小块旧纸皮。'));
+    openZoom('flower', '椭圆花卉挂画', c => {
+      const { stage, img } = mkPhotoStage('assets/hall_base.png');
+      img.style.objectPosition = '58% 24%';
+      img.style.transform = 'scale(3.1)';
+      img.style.transformOrigin = '58% 24%';
+      const note = state.paintPeeled
+        ? mkEl('div', 'back-note-float', '翘角背面：<br><b>长针 → Ⅴ (25 分)</b>')
+        : mkEl('div', 'overlay-zone', '<span class="oz-tag">掀开翘角</span>');
+      if(!state.paintPeeled){
+        note.style.cssText += 'right:12%;bottom:14%;width:42%;height:28%;';
+        note.addEventListener('click', peel);
+      }
+      stage.appendChild(note);
+      c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(mkEl('div', 'zoom-text', state.paintPeeled
+        ? '撕开画纸翘角后，底下赫然写着：长针（分针）→ Ⅴ（25 分）。'
+        : '画布右下角翘起了一小块旧纸皮。'));
       const acts = mkEl('div', 'zoom-actions');
       if(!state.paintPeeled) acts.appendChild(mkBtn('掀开翘角', '', peel));
       acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomStool(){
-    openZoom('stool', '天鹅绒圆凳 · 边缘', body => {
-      body.appendChild(buildModalInv());
-      const stage = mkEl('div', 'zoom-stage');
-      const seat = mkEl('div', '', state.buttonCut
-        ? `<span style="font-size:12px;color:#e6bac2;opacity:.72">留着剪断的红线孔</span>`
-        : `<div style="width:32px;height:32px;border-radius:50%;background:#7f2136;border:2.5px solid #e098a8;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 6px rgba(0,0,0,.5)"><span style="color:#ffdce5;font-size:11px;font-weight:900">✕</span></div>`);
-      seat.style.cssText = 'width:166px;height:106px;border-radius:58px 58px 24px 24px;background:radial-gradient(circle at 40% 35%,#b5394d 0%,#631926 100%);border:3px solid #3c1118;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 24px rgba(0,0,0,.5)';
-      seat.addEventListener('click', ()=>{
+    openZoom('stool', '天鹅绒圆凳', c => {
+      const { stage } = mkPhotoStage('assets/zoom_stool.png', '<div style="color:#d8c3ab;font-size:12px">请上传 assets/zoom_stool.png</div>');
+      const z = mkEl('div', 'overlay-zone', `<span class="oz-tag">${state.buttonCut ? '已剪下' : '暗红纽扣'}</span>`);
+      z.style.cssText += 'left:30%;top:18%;width:40%;height:42%;';
+      if(state.buttonCut) z.style.borderColor = 'transparent';
+      z.addEventListener('click', ()=>{
         if(state.buttonCut){ sfx.tap(); return; }
         if(state.selectedItem === 'scissors'){
           state.buttonCut = true; sfx.snip(); addItem('button');
@@ -1194,58 +1225,47 @@
         }else if(state.selectedItem){
           rejectWrongItem(`「${ITEMS[state.selectedItem].name}」弄不断绷紧的红线。`);
         }else{
-          sfx.wrong(); say('扣子缝得特别死，先在上方选中剪刀再剪吧。', 'warn');
+          sfx.wrong(); say('扣子缝得很死。先选中「黄铜剪刀」再剪吧。', 'warn');
         }
       });
-      stage.appendChild(seat);
-      body.appendChild(stage);
-      body.appendChild(mkEl('div', 'zoom-text', state.buttonCut
-        ? '暗红纽扣已经剪下来了，天鹅绒面上留下一个小针眼凹陷。'
-        : '天鹅绒垫子正中，缝着一颗暗红纽扣，红线收得很紧。'));
-      const acts = mkEl('div', 'zoom-actions');
-      acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+      stage.appendChild(z);
+      c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(buildModalInv());
+      side.appendChild(mkEl('div', 'zoom-text', state.buttonCut
+        ? '暗红纽扣已经剪下来了，天鹅绒面留下一个小针眼。'
+        : '天鹅绒垫正中缝着一颗暗红纽扣，红线收得很紧。'));
+      const acts = mkEl('div', 'zoom-actions'); acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function zoomClockFace(){
-    openZoom('clock', '老钟表盘 · 拨针', body => {
+    openZoom('clock', '老钟表盘', c => {
       const hAngle = ((state.clockHour % 12) + state.clockMin / 60) * 30;
       const mAngle = state.clockMin * 6;
       const hh = String(state.clockHour).padStart(2, '0');
       const mm = String(state.clockMin).padStart(2, '0');
-      const eyes = state.clockTimeOk ? 'M68 74 Q74 68 80 74 M100 74 Q106 68 112 74' : '';
-      body.appendChild(mkEl('div', 'zoom-stage paper', `
-        <svg viewBox="0 0 180 180" width="166" height="166">
-          <circle cx="90" cy="90" r="78" fill="#efe2ca" stroke="#5e412c" stroke-width="6"/>
-          <circle cx="90" cy="90" r="68" fill="#fff8ea" stroke="#b5946e" stroke-width="1.5"/>
-          <circle cx="62" cy="100" r="10" fill="#e59e96" opacity=".55"/>
-          <circle cx="118" cy="100" r="10" fill="#e59e96" opacity=".55"/>
-          ${eyes
-            ? `<path d="${eyes}" fill="none" stroke="#3d2b22" stroke-width="3" stroke-linecap="round"/>`
-            : `<circle cx="72" cy="76" r="6" fill="#fff" stroke="#3d2b22" stroke-width="2"/><circle cx="72" cy="78" r="3" fill="#231915"/>
-               <circle cx="108" cy="76" r="6" fill="#fff" stroke="#3d2b22" stroke-width="2"/><circle cx="108" cy="78" r="3" fill="#231915"/>`}
-          <path d="M74 106 Q90 120 106 106" fill="none" stroke="#5e2e26" stroke-width="2.5" stroke-linecap="round"/>
-          <text x="90" y="34" text-anchor="middle" fill="#4f3728" font-size="11" font-weight="bold">12</text>
-          <text x="148" y="94" text-anchor="middle" fill="#4f3728" font-size="11" font-weight="bold">3</text>
-          <text x="90" y="154" text-anchor="middle" fill="#4f3728" font-size="11" font-weight="bold">6</text>
-          <text x="32" y="94" text-anchor="middle" fill="#4f3728" font-size="11" font-weight="bold">9</text>
-          <text x="139" y="122" text-anchor="middle" fill="#872238" font-size="10" font-weight="bold">4</text>
-          <text x="120" y="143" text-anchor="middle" fill="#872238" font-size="10" font-weight="bold">5</text>
-          <line x1="90" y1="90" x2="90" y2="52" stroke="#3d2b22" stroke-width="5" stroke-linecap="round" transform="rotate(${hAngle} 90 90)"/>
-          <line x1="90" y1="90" x2="90" y2="34" stroke="#872238" stroke-width="3" stroke-linecap="round" transform="rotate(${mAngle} 90 90)"/>
-          <circle cx="90" cy="90" r="5" fill="#c9984c" stroke="#3d2b22" stroke-width="1.5"/>
+      const { stage } = mkPhotoStage('assets/zoom_clock.png', '<div style="color:#d8c3ab;font-size:12px">请上传 assets/zoom_clock.png</div>');
+      const ov = mkEl('div', 'clock-overlay', `
+        <svg viewBox="0 0 200 150" style="width:100%;height:100%">
+          <line x1="100" y1="75" x2="100" y2="44" stroke="#2c1d16" stroke-width="5.2" stroke-linecap="round" opacity=".92" transform="rotate(${hAngle} 100 75)"/>
+          <line x1="100" y1="75" x2="100" y2="28" stroke="#8f273e" stroke-width="3.2" stroke-linecap="round" opacity=".95" transform="rotate(${mAngle} 100 75)"/>
+          <circle cx="100" cy="75" r="5" fill="#d9a55b" stroke="#2c1d16" stroke-width="1.6"/>
         </svg>
-        <div class="clock-readout">${hh} : ${mm}</div>
-      `));
-      body.appendChild(mkEl('div', 'zoom-text', state.clockTimeOk
-        ? (state.clockWound ? '时间对了，发条也上好了。老钟眯起了眼睛。' : '指针稳稳卡在 4:25！下面钟摆柜里似乎还缺一个上发条的零件。')
+        <div class="clock-badge">${hh} : ${mm}</div>
+      `);
+      stage.appendChild(ov);
+      c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(mkEl('div', 'zoom-text', state.clockTimeOk
+        ? (state.clockWound ? '时间对了，发条也上好了。' : '指针稳稳卡在 4:25！下面钟摆柜里似乎还缺一个上发条的零件。')
         : '试着把短针和长针拨到正确的时间（线索在茶杯底和花卉画翘角里）。'));
       const acts = mkEl('div', 'zoom-actions');
       acts.appendChild(mkBtn('时针 +1', '', ()=> stepClock(1, 0), state.clockTimeOk));
       acts.appendChild(mkBtn('分针 +5', '', ()=> stepClock(0, 5), state.clockTimeOk));
       acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+      side.appendChild(acts); c.appendChild(side);
     });
   }
   function stepClock(dh, dm){
@@ -1254,124 +1274,94 @@
     state.clockHour = ((state.clockHour - 1 + dh) % 12) + 1;
     state.clockMin = (state.clockMin + dm) % 60;
     if(state.clockHour === 4 && state.clockMin === 25){
-      state.clockTimeOk = true;
-      sfx.pick();
-      checkClockUnlock();
+      state.clockTimeOk = true; sfx.pick(); checkClockUnlock();
     }
     zoomClockFace();
   }
 
   function zoomPendulum(){
-    openZoom('pendulum', '钟摆玻璃柜 · 发条孔', body => {
-      body.appendChild(buildModalInv());
-      const stage = mkEl('div', 'zoom-stage');
-      const box = mkEl('div', '', `
-        <div style="width:48px;height:48px;border-radius:50%;border:3px solid #c9984c;background:#120c09;display:flex;align-items:center;justify-content:center;font-size:24px;color:#ffdca3">${state.clockWound ? '⚙' : '▫'}</div>
-        <div style="font-size:12px;color:#d6b992">${state.clockWound ? '发条已咬合 · 嘀嗒走动中' : '空心铜轴（缺发条小栓）'}</div>
-      `);
-      box.style.cssText = 'width:160px;height:140px;border-radius:10px;border:3px solid #6b4d37;background:#1e1410;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:inset 0 8px 22px rgba(0,0,0,.7)';
-      box.addEventListener('click', ()=>{
+    openZoom('pendulum', '钟摆发条柜', c => {
+      const { stage, img } = mkPhotoStage('assets/hall_base.png');
+      img.style.objectPosition = '30% 58%';
+      img.style.transform = 'scale(3.4)';
+      img.style.transformOrigin = '30% 58%';
+      const z = mkEl('div', 'overlay-zone', `<span class="oz-tag">${state.clockWound ? '发条已咬合' : '装入发条小栓'}</span>`);
+      z.style.cssText += 'left:24%;top:22%;width:52%;height:56%;';
+      if(state.clockWound) z.style.borderColor = '#84ab96';
+      z.addEventListener('click', ()=>{
         if(state.clockWound){ sfx.tap(); return; }
         if(state.selectedItem === 'winder'){
-          state.clockWound = true;
-          removeItem('winder');
-          sfx.pick();
+          state.clockWound = true; removeItem('winder'); sfx.pick();
           say('发条小栓卡进去了！老钟发出缓慢的嘀嗒声。');
-          checkClockUnlock();
-          zoomPendulum();
+          checkClockUnlock(); zoomPendulum();
         }else if(state.selectedItem){
-          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」装不进这个铜轴发条孔。`);
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」装不进铜轴发条孔。`);
         }else{
-          sfx.wrong(); say('空手转不动里面生锈的齿轮。需要一枚能卡住的小零件。', 'warn');
+          sfx.wrong(); say('空手转不动里面生锈的齿轮。需要一枚小零件。', 'warn');
         }
       });
-      stage.appendChild(box);
-      body.appendChild(stage);
-      body.appendChild(mkEl('div', 'zoom-text', state.clockWound
+      stage.appendChild(z); c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(buildModalInv());
+      side.appendChild(mkEl('div', 'zoom-text', state.clockWound
         ? '发条已经牢牢咬合，铜摆微微摇了起来。'
         : '黄铜钟摆后面有一个空着的齿轮轴孔。'));
-      const acts = mkEl('div', 'zoom-actions');
-      acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+      const acts = mkEl('div', 'zoom-actions'); acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function checkClockUnlock(){
     if(state.clockTimeOk && state.clockWound && !state.doorOpen){
-      state.doorOpen = true;
-      sfx.bell();
+      state.doorOpen = true; sfx.bell();
       setTimeout(()=>{
-        closeZoom();
-        renderScene();
-        say('老钟低沉地敲了三下，笑脸眼睛猛地往下斜去。贴地小木门“吱呀”弹开了一条缝。', 'eerie');
+        closeZoom(); renderScene();
+        say('老钟低沉敲了三下，眼神往下斜去——贴地小木门“吱呀”弹开了。', 'eerie', { x: 78, y: 62 });
       }, 620);
     }
   }
 
   function zoomMiniDoor(){
     const hasThread = state.inv.includes('thread') || state.ended;
-    openZoom('minidoor', '门缝深处 · 布偶裂口', body => {
-      body.appendChild(buildModalInv());
-      const stage = mkEl('div', 'zoom-stage');
-      stage.style.background = 'radial-gradient(circle at center,#47241e 0%,#140b0c 100%)';
-      if(!hasThread){
-        const tb = document.createElement('button');
-        tb.type = 'button';
-        tb.style.cssText = 'background:none;border:2px dashed #d49852;border-radius:12px;padding:16px 26px;color:#ffe6c2;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px';
-        tb.innerHTML = `${ITEMS.thread.svg}<b>一卷暗红缝线</b><span style="font-size:11px;color:#e0b796">点击拾取</span>`;
-        tb.addEventListener('click', ()=>{
-          addItem('thread');
-          say('拿到了「暗红缝线」。再仔细看看门缝里的布面。', 'eerie');
+    openZoom('minidoor', '门缝深处', c => {
+      const { stage } = mkPhotoStage('assets/zoom_door.png', '<div style="color:#d8c3ab;font-size:12px">请上传 assets/zoom_door.png</div>');
+      const z = mkEl('div', 'overlay-zone', `<span class="oz-tag">${!hasThread ? '拾取红线卷' : (state.buttonPlaced ? '缝合 / 剪开' : '放入暗红纽扣')}</span>`);
+      z.style.cssText += 'left:22%;top:18%;width:56%;height:64%;';
+      z.addEventListener('click', ()=>{
+        if(!hasThread){
+          addItem('thread'); say('拿到了「暗红缝线」。再看看门缝后面那道布裂口。', 'eerie');
+          zoomMiniDoor(); return;
+        }
+        if(state.selectedItem === 'button' && !state.buttonPlaced){
+          state.buttonPlaced = true; removeItem('button'); sfx.pick();
+          say('暗红纽扣稳稳嵌进了缺口。要缝上，还是用剪刀剪开？', 'eerie');
           zoomMiniDoor();
-        });
-        stage.appendChild(tb);
-      }else{
-        const seam = mkEl('div', '', `
-          <div style="font-size:11px;color:#7a4e42;letter-spacing:1px">门后贴着一张柔软的布面</div>
-          <div style="width:124px;height:30px;border-top:2px dashed #872238;border-bottom:2px dashed #872238;background:#3a141d;border-radius:14px;display:flex;align-items:center;justify-content:center">
-            ${state.buttonPlaced ? '<span style="color:#ffd0dc;font-size:18px">●</span>' : '<span style="color:#e6a3b3;font-size:10.5px">缺一颗扣子…</span>'}
-          </div>
-          <div style="font-size:10.5px;color:#872238">${state.buttonPlaced ? '扣子已对准，要缝上还是剪开？' : '缝口微微张合，像在呼吸'}</div>
-        `);
-        seam.style.cssText = 'width:196px;height:138px;border-radius:12px;background:#efe2ce;border:3px solid #694c3c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer';
-        seam.addEventListener('click', ()=>{
-          if(state.selectedItem === 'button' && !state.buttonPlaced){
-            state.buttonPlaced = true;
-            removeItem('button');
-            sfx.pick();
-            say('暗红纽扣稳稳落进了裂口里。现在——选择缝上它，还是用剪刀剪开？', 'eerie');
-            zoomMiniDoor();
-          }else if(state.selectedItem === 'thread'){
-            if(!state.buttonPlaced){
-              rejectWrongItem('缺口还空着，先放进「暗红纽扣」才能缝合。');
-            }else{
-              sfx.bell(); showEnding('sweet');
-            }
-          }else if(state.selectedItem === 'scissors'){
-            sfx.snip(); showEnding('truth');
-          }else if(state.selectedItem){
-            rejectWrongItem(`「${ITEMS[state.selectedItem].name}」对这道缝口没什么作用。`);
-          }else{
-            sfx.wrong(); say('先从上方选中道具再碰这道正在呼吸的缝口。', 'warn');
-          }
-        });
-        stage.appendChild(seam);
-      }
-      body.appendChild(stage);
-      body.appendChild(mkEl('div', 'zoom-text', !hasThread
-        ? '门槛里透出暖黄的微光，静静躺着一卷暗红缝线。'
+        }else if(state.selectedItem === 'thread'){
+          if(!state.buttonPlaced) rejectWrongItem('缺口还空着，先放进「暗红纽扣」才能缝合。');
+          else { sfx.bell(); showEnding('sweet'); }
+        }else if(state.selectedItem === 'scissors'){
+          sfx.snip(); showEnding('truth');
+        }else if(state.selectedItem){
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」对这道缝口没什么作用。`);
+        }else{
+          sfx.wrong(); say('先从道具栏选中一件东西再碰这道缝口。', 'warn');
+        }
+      });
+      stage.appendChild(z); c.appendChild(stage);
+      const side = mkEl('div', 'zoom-side');
+      side.appendChild(buildModalInv());
+      side.appendChild(mkEl('div', 'zoom-text', !hasThread
+        ? '门槛里透出暖黄微光，静静躺着一卷暗红缝线。'
         : (state.buttonPlaced
             ? '纽扣嵌进了缺口。选中「暗红缝线」缝好，或者——用「黄铜剪刀」剪开整道旧线。'
-            : '门缝后面并没有房间，而是一块微微起伏的旧绒布，中间裂着一道细口。')));
-      const acts = mkEl('div', 'zoom-actions');
-      acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
-      body.appendChild(acts);
+            : '门缝后面不是房间，而是一块微微呼吸的旧绒布，中间裂着一道细口。')));
+      const acts = mkEl('div', 'zoom-actions'); acts.appendChild(mkBtn('退回', 'ghost', closeZoom));
+      side.appendChild(acts); c.appendChild(side);
     });
   }
 
   function showEnding(kind){
-    closeZoom();
-    state.ended = true;
+    closeZoom(); state.ended = true;
     const card = $('endCard');
     const eggsFound = state.clues.filter(c => c.egg).length;
     if(kind === 'sweet'){
@@ -1390,25 +1380,24 @@
   }
 
   function openClues(){
-    clueBtn.classList.remove('has-new');
-    sfx.tap();
-    openZoom('clues', '线索与笔记', body => {
+    clueBtn.classList.remove('has-new'); sfx.tap();
+    openZoom('clues', '线索与笔记', c => {
+      const box = mkEl('div', 'zoom-side');
+      box.style.width = '100%'; box.style.alignItems = 'stretch';
       if(state.clues.length === 0){
-        body.appendChild(mkEl('div', 'clue-empty', '还没有记录下任何线索。<br>试试点点桌上的茶杯、画框、地毯和拱窗纸云吧。'));
+        box.appendChild(mkEl('div', 'clue-empty', '还没有记录下任何线索。<br>点点桌上的茶杯、画框、地毯和拱窗纸云吧。'));
       }else{
         const list = mkEl('div', 'clue-list');
-        state.clues.forEach(c => {
-          list.appendChild(mkEl('div', 'clue-item' + (c.egg ? ' egg' : ''), c.text));
-        });
-        body.appendChild(list);
+        state.clues.forEach(cl => list.appendChild(mkEl('div', 'clue-item' + (cl.egg ? ' egg' : ''), cl.text)));
+        box.appendChild(list);
       }
-      const acts = mkEl('div', 'zoom-actions');
+      const acts = mkEl('div', 'zoom-actions'); acts.style.justifyContent = 'center';
       acts.appendChild(mkBtn('合上笔记', 'ghost', closeZoom));
-      body.appendChild(acts);
+      box.appendChild(acts); c.appendChild(box);
     });
   }
 
-  /* ---------- Top Controls ---------- */
+  /* ---------- Controls ---------- */
   clueBtn.addEventListener('click', e => { e.stopPropagation(); openClues(); });
   zoomClose.addEventListener('click', closeZoom);
   zoomModal.addEventListener('click', e => { if(e.target === zoomModal) closeZoom(); });
@@ -1416,12 +1405,19 @@
   $('endContinue').addEventListener('click', ()=> endModal.classList.remove('show'));
   $('endReplay').addEventListener('click', resetGame);
 
+  fitBtn.addEventListener('click', e => {
+    e.stopPropagation(); sfx.tap();
+    coverMode = !coverMode; panY = 0;
+    fitBtn.textContent = coverMode ? '适配' : '满屏';
+    fitBtn.classList.toggle('on', coverMode);
+    fitScene();
+    say(coverMode ? '已切到满屏铺开，上下轻滑可查看顶部与地面。' : '已切回完整视野。');
+  });
+
   rotBtn.addEventListener('click', e => {
-    e.stopPropagation();
-    sfx.tap();
+    e.stopPropagation(); sfx.tap();
     if(window.innerWidth > window.innerHeight && !fakeLandscape){
-      say('现在已经是横屏视角啦，可以顺手点「全屏」收起浏览器栏。');
-      return;
+      say('现在已经是横屏视角啦。'); return;
     }
     fakeLandscape = !fakeLandscape;
     document.body.classList.toggle('fake-landscape', fakeLandscape);
@@ -1430,23 +1426,16 @@
   });
 
   fsBtn.addEventListener('click', e => {
-    e.stopPropagation();
-    sfx.tap();
+    e.stopPropagation(); sfx.tap();
     if(!document.fullscreenElement){
       const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
       if(req){
         Promise.resolve(req.call(document.documentElement)).then(()=>{
           fsBtn.textContent = '退出';
-          if(screen.orientation && screen.orientation.lock){
-            screen.orientation.lock('landscape').catch(()=>{});
-          }
+          if(screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{});
           setTimeout(fitScene, 120);
-        }).catch(()=>{
-          say('当前浏览器不支持直接全屏，可以点一下「横屏」，或者从菜单「添加到主屏幕」。');
-        });
-      }else{
-        say('当前浏览器不支持网页全屏，点「横屏」一样能体验横屏视角。');
-      }
+        }).catch(()=> say('当前浏览器不支持主动全屏，点「横屏」一样能体验。'));
+      }else say('点「横屏」即可体验横屏视图。');
     }else{
       const exit = document.exitFullscreen || document.webkitExitFullscreen;
       if(exit) Promise.resolve(exit.call(document)).then(()=>{ fsBtn.textContent = '全屏'; setTimeout(fitScene, 120); }).catch(()=>{});
@@ -1458,8 +1447,7 @@
   });
 
   soundBtn.addEventListener('click', e => {
-    e.stopPropagation();
-    soundOn = !soundOn;
+    e.stopPropagation(); soundOn = !soundOn;
     soundBtn.textContent = soundOn ? '音效' : '静音';
     soundBtn.classList.toggle('on', !soundOn);
     if(soundOn) sfx.tap();
@@ -1472,12 +1460,10 @@
   });
 
   function resetGame(){
-    state = freshState();
-    clueBtn.textContent = '线索 0';
-    clueBtn.classList.remove('has-new');
-    closeZoom();
-    endModal.classList.remove('show');
-    say('午后的光很安静。点画面的任意位置都能探索，遇到可放大之处会拉近特写。');
+    state = freshState(); panY = 0;
+    clueBtn.textContent = '线索 0'; clueBtn.classList.remove('has-new');
+    closeZoom(); endModal.classList.remove('show');
+    say('午后的光很安静。点画面任意位置都会浮现批注，遇到可查探之处会拉近特写。');
     renderScene();
   }
   resetBtn.addEventListener('click', e => { e.stopPropagation(); resetGame(); });
