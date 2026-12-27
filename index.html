@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>晴天旧屋 · 锈湖风试玩</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#1c1614;
+    --panel:#28201d;
+    --border:#52413a;
+    --text:#efe3d8;
+    --muted:#a69288;
+    --accent:#c98a4a;
+    --berry:#9e2f44;
+  }
+  body{
+    min-height:100vh;
+    background:radial-gradient(circle at top,#2b221e 0%,#15100e 100%);
+    color:var(--text);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:14px 12px 24px;gap:12px;
+  }
+  .topbar{
+    width:100%;max-width:680px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .title{
+    font-size:14px;font-weight:700;letter-spacing:1.5px;color:var(--text);
+  }
+  .title span{color:var(--accent);font-size:11px;margin-left:6px;font-weight:500}
+  .tools{display:flex;gap:6px}
+  .mini-btn{
+    border:1px solid var(--border);background:var(--panel);color:var(--muted);
+    font-size:11px;padding:4px 9px;border-radius:6px;cursor:pointer;
+  }
+  .mini-btn.on{border-color:#ff7fa3;color:#ffc1d2;background:#3a1d25}
+
+  /* Main Room Viewport */
+  .frame{
+    position:relative;width:100%;max-width:680px;
+    border:2px solid #4e3d35;border-radius:10px;overflow:hidden;
+    background:#14100e;
+    box-shadow:0 18px 40px rgba(0,0,0,.55);
+  }
+  .scene-img{
+    display:block;width:100%;height:auto;
+    user-select:none;-webkit-user-drag:none;
+    transition:opacity .35s ease;
+  }
+  .hotspot{
+    position:absolute;cursor:pointer;
+    border:1.5px solid transparent;border-radius:6px;
+    background:transparent;
+    transition:border-color .2s,background .2s;
+  }
+  body.debug .hotspot{
+    border:2px dashed #ff7fa3;
+    background:rgba(255,127,163,.18);
+  }
+  body.debug .hotspot::after{
+    content:attr(data-label);
+    position:absolute;left:2px;top:2px;
+    font-size:10px;background:#872238;color:#fff;
+    padding:1px 4px;border-radius:3px;white-space:nowrap;
+  }
+  .fade-veil{
+    position:absolute;inset:0;background:#110c0b;
+    opacity:0;pointer-events:none;transition:opacity .45s ease;z-index:20;
+  }
+  .fade-veil.show{opacity:1}
+
+  /* Dialogue / Subtitle Bar */
+  .msg-box{
+    width:100%;max-width:680px;min-height:54px;
+    background:rgba(40,32,29,.92);border:1.5px solid var(--border);
+    border-radius:10px;padding:10px 14px;
+    display:flex;align-items:center;
+    font-size:13.5px;line-height:1.65;color:var(--text);
+  }
+  .msg-box.eerie{border-color:#8a3548;color:#ffdce5;background:rgba(52,20,28,.92)}
+
+  /* Inventory Bar (Rusty Lake style) */
+  .inv-bar{
+    width:100%;max-width:680px;
+    background:var(--panel);border:1.5px solid var(--border);
+    border-radius:10px;padding:8px 10px;
+    display:flex;align-items:center;gap:8px;min-height:60px;
+  }
+  .inv-label{
+    font-size:11px;letter-spacing:1.2px;color:var(--muted);
+    padding-right:6px;border-right:1px solid #44352f;
+    writing-mode:horizontal-tb;white-space:nowrap;
+  }
+  .inv-slots{display:flex;gap:8px;flex:1;flex-wrap:wrap}
+  .slot{
+    padding:6px 12px;border-radius:8px;
+    border:1.5px solid #6b544a;background:#1e1715;
+    color:var(--text);font-size:12.5px;font-weight:600;
+    cursor:pointer;display:flex;align-items:center;gap:6px;
+    transition:all .18s;
+  }
+  .slot.selected{
+    border-color:var(--accent);background:#3d2d20;color:#ffe6bd;
+    box-shadow:0 0 0 2px rgba(201,138,74,.28);
+  }
+  .inv-empty{font-size:12px;color:#78665e}
+
+  /* Ending Modal */
+  .modal{
+    position:fixed;inset:0;background:rgba(12,8,8,.76);
+    display:none;align-items:center;justify-content:center;padding:20px;z-index:50;
+  }
+  .modal.show{display:flex}
+  .modal-card{
+    width:100%;max-width:360px;background:#241418;border:2px solid #8a3a4d;
+    border-radius:14px;padding:22px 20px;text-align:center;
+    display:flex;flex-direction:column;gap:12px;color:#ffe8ee;
+  }
+  .modal-card h2{font-size:18px;letter-spacing:2px;color:#ffb3c7}
+  .modal-card p{font-size:13.5px;line-height:1.85;color:#f0d4dc}
+  .modal-card button{
+    margin-top:6px;padding:9px 14px;border-radius:9px;
+    border:1.5px solid #ff9ebb;background:#872238;color:#fff;
+    font-size:13px;font-weight:700;cursor:pointer;
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title" id="sceneTitle">晴天旧屋<span>SCENE 01 · 兔子屋</span></div>
+    <div class="tools">
+      <button class="mini-btn" id="debugBtn" onclick="toggleDebug()">调试框</button>
+      <button class="mini-btn" onclick="resetGame()">重开</button>
+    </div>
+  </div>
+
+  <div class="frame" id="frame">
+    <img id="sceneImg" class="scene-img" src="assets/room1_base.png" alt="场景画面">
+    <div id="hotspots"></div>
+    <div class="fade-veil" id="veil"></div>
+  </div>
+
+  <div class="msg-box" id="msgBox">午后的阳光很暖。房间里很安静，点点看桌上的抽屉、画像、或者墙角的东西吧。</div>
+
+  <div class="inv-bar">
+    <div class="inv-label">随身物品</div>
+    <div class="inv-slots" id="invSlots"><span class="inv-empty">空</span></div>
+  </div>
+
+  <div class="modal" id="endModal">
+    <div class="modal-card">
+      <h2>序章完 · 红线</h2>
+      <p>
+        你捡起了那卷暗红缝线。<br>
+        身后木门“咔哒”一声轻轻合拢，老钟的眼珠却还死死停在地板上。
+      </p>
+      <p style="font-size:12px;color:#c79aa6">（第一段迷你试玩已结束，后续可以继续往 GitHub 仓库里加更多房间与谜题～）</p>
+      <button onclick="resetGame()">再玩一遍</button>
+    </div>
+  </div>
+
+<script>
+  const state = {
+    scene: 'room1',      // 'room1' | 'hall'
+    drawerOpen: false,
+    hasKey: false,
+    doorOpen: false,
+    hasThread: false,
+    selectedItem: null   // 'key' | 'thread' | null
+  };
+
+  const imgEl = document.getElementById('sceneImg');
+  const hotEl = document.getElementById('hotspots');
+  const msgEl = document.getElementById('msgBox');
+  const titleEl = document.getElementById('sceneTitle');
+  const invEl = document.getElementById('invSlots');
+  const veilEl = document.getElementById('veil');
+
+  function say(text, eerie = false){
+    msgEl.textContent = text;
+    msgEl.classList.toggle('eerie', eerie);
+  }
+
+  function transitionTo(nextScene, text){
+    veilEl.classList.add('show');
+    setTimeout(()=>{
+      state.scene = nextScene;
+      state.selectedItem = null;
+      render();
+      if(text) say(text, false);
+      setTimeout(()=> veilEl.classList.remove('show'), 80);
+    }, 360);
+  }
+
+  function renderInventory(){
+    invEl.innerHTML = '';
+    const items = [];
+    if(state.hasKey) items.push({id:'key', label:'🔑 黄铜钥匙'});
+    if(state.hasThread) items.push({id:'thread', label:'🧵 暗红缝线'});
+
+    if(items.length === 0){
+      invEl.innerHTML = '<span class="inv-empty">空</span>';
+      return;
+    }
+    items.forEach(item=>{
+      const btn = document.createElement('button');
+      btn.className = 'slot' + (state.selectedItem === item.id ? ' selected' : '');
+      btn.textContent = item.label;
+      btn.onclick = ()=>{
+        state.selectedItem = (state.selectedItem === item.id) ? null : item.id;
+        say(state.selectedItem ? `已选中「${item.label}」，去点想使用的地方试试。` : '已取消选中物品。', false);
+        renderInventory();
+      };
+      invEl.appendChild(btn);
+    });
+  }
+
+  function addHotspot(left, top, width, height, label, onClick){
+    const d = document.createElement('div');
+    d.className = 'hotspot';
+    d.style.left = left + '%';
+    d.style.top = top + '%';
+    d.style.width = width + '%';
+    d.style.height = height + '%';
+    d.dataset.label = label;
+    d.onclick = onClick;
+    hotEl.appendChild(d);
+  }
+
+  function render(){
+    hotEl.innerHTML = '';
+
+    if(state.scene === 'room1'){
+      titleEl.innerHTML = '晴天旧屋<span>SCENE 01 · 兔子屋</span>';
+      imgEl.src = state.drawerOpen ? 'assets/room1_open.png' : 'assets/room1_base.png';
+
+      // Rabbit portrait
+      addHotspot(8, 8, 22, 39, '兔子画像', ()=>{
+        if(!state.drawerOpen){
+          say('一幅戴领结的兔子画像，它正安静地望着窗外。');
+        }else{
+          say('……等等，它的眼珠刚才是不是往右边偏了过来，正盯着这边？', true);
+        }
+      });
+
+      // Cloud window
+      addHotspot(42, 4, 38, 56, '拱窗与云', ()=>{
+        say('画在天上的云朵正对着你笑。太阳好像很久没有挪动位置了。');
+      });
+
+      // Teacup & scissors
+      addHotspot(10, 44, 24, 15, '茶杯与剪刀', ()=>{
+        say('青花茶杯里还余着一点温茶，旁边搁着一把合拢的黄铜小剪刀。');
+      });
+
+      // Wooden drawer
+      addHotspot(9, 59, 25, 16, state.drawerOpen ? '抽屉(已开)' : '抽屉', ()=>{
+        if(!state.drawerOpen){
+          state.drawerOpen = true;
+          say('你轻轻拉开了抽屉，里面躺着一把旧黄铜钥匙和一团暗红缝线。——头顶好像有什么东西动了一下。', true);
+          render();
+        }else if(!state.hasKey){
+          state.hasKey = true;
+          state.selectedItem = 'key';
+          say('拿到了「黄铜钥匙」。选中它，试试点一下右下角墙脚的钥匙孔。', false);
+          renderInventory();
+        }else{
+          say('抽屉里只剩那团缠得很紧的暗红缝线，怎么也解不开。');
+        }
+      });
+
+      // Keyhole near baseboard
+      addHotspot(85, 70, 8, 13, '钥匙孔', ()=>{
+        if(state.selectedItem === 'key'){
+          transitionTo('hall', '黄铜钥匙刚好插进去了。墙面像纸一样无声折开，你走进了另一条走廊。');
+        }else if(state.hasKey){
+          say('先在下面「随身物品」里点一下黄铜钥匙选中它，再来开锁。');
+        }else{
+          say('踢脚线旁边有一个位置奇怪的小黄铜钥匙孔，里面黑漆漆的。', true);
+        }
+      });
+    } else if(state.scene === 'hall'){
+      titleEl.innerHTML = '老钟走廊<span>SCENE 02 · 陶土走廊</span>';
+      imgEl.src = state.doorOpen ? 'assets/hall_door.png' : 'assets/hall_base.png';
+
+      // Grandfather clock
+      addHotspot(15, 3, 29, 86, '落地老钟', ()=>{
+        if(!state.doorOpen){
+          say('一只漆着圆脸红腮的老木钟，指针停在奇怪的位置，笑眯眯地望着前方。');
+        }else{
+          say('……它的眼睛正死死往下斜着，盯着右下角那扇刚推开的小门。', true);
+        }
+      });
+
+      // Velvet stool
+      addHotspot(46, 67, 19, 22, '圆凳', ()=>{
+        say('一张小巧的暗红天鹅绒圆凳，摸起来像是给矮小的住客准备的。');
+      });
+
+      // Miniature wooden door
+      addHotspot(69, 53, 21, 33, state.doorOpen ? '小门(已开)' : '贴地小门', ()=>{
+        if(!state.doorOpen){
+          state.doorOpen = true;
+          say('小木门“吱呀”一声开了一条缝，门槛里面透出暖黄的暗光，好像有一卷红线。', true);
+          render();
+        }else if(!state.hasThread){
+          state.hasThread = true;
+          renderInventory();
+          setTimeout(()=> document.getElementById('endModal').classList.add('show'), 400);
+        }else{
+          say('门缝里面已经空了，只剩一阵说不清来源的微温风。', true);
+        }
+      });
+    }
+
+    renderInventory();
+  }
+
+  function toggleDebug(){
+    const on = document.body.classList.toggle('debug');
+    document.getElementById('debugBtn').classList.toggle('on', on);
+  }
+
+  function resetGame(){
+    state.scene = 'room1';
+    state.drawerOpen = false;
+    state.hasKey = false;
+    state.doorOpen = false;
+    state.hasThread = false;
+    state.selectedItem = null;
+    document.getElementById('endModal').classList.remove('show');
+    say('午后的阳光很暖。房间里很安静，点点看桌上的抽屉、画像、或者墙角的东西吧。');
+    render();
+  }
+
+  render();
+</script>
+</body>
+</html>
