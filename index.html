@@ -2,220 +2,602 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>晴天旧屋 · 锈湖风试玩</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   :root{
-    --bg:#1c1614;
-    --panel:#28201d;
-    --border:#52413a;
-    --text:#efe3d8;
-    --muted:#a69288;
-    --accent:#c98a4a;
+    --bg:#15110f;
+    --panel:rgba(34,26,23,.84);
+    --panel-solid:#241c19;
+    --border:rgba(164,132,110,.38);
+    --text:#f3e7da;
+    --muted:#b39d90;
+    --accent:#d49852;
     --berry:#9e2f44;
+    --sage:#6a8778;
+    --paper:#f5ecdc;
+    --paper-ink:#3a2b25;
   }
-  body{
-    min-height:100vh;
-    background:radial-gradient(circle at top,#2b221e 0%,#15100e 100%);
-    color:var(--text);
-    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:14px 12px 24px;gap:12px;
+  html,body{
+    width:100%;height:100%;height:100dvh;overflow:hidden;
+    background:var(--bg);color:var(--text);
+    font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    user-select:none;
   }
-  .topbar{
-    width:100%;max-width:680px;
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
+  /* Ambient blurred full-screen backdrop */
+  .ambient{
+    position:fixed;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);
+    object-fit:cover;filter:blur(26px) brightness(.38) saturate(.88);
+    transform:scale(1.06);pointer-events:none;z-index:0;
+    transition:opacity .45s ease;
   }
-  .title{
-    font-size:14px;font-weight:700;letter-spacing:1.5px;color:var(--text);
+  .vignette{
+    position:fixed;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(circle at center,transparent 35%,rgba(14,10,9,.68) 100%);
   }
-  .title span{color:var(--accent);font-size:11px;margin-left:6px;font-weight:500}
-  .tools{display:flex;gap:6px}
-  .mini-btn{
-    border:1px solid var(--border);background:var(--panel);color:var(--muted);
-    font-size:11px;padding:4px 9px;border-radius:6px;cursor:pointer;
-  }
-  .mini-btn.on{border-color:#ff7fa3;color:#ffc1d2;background:#3a1d25}
 
-  /* Main Room Viewport */
-  .frame{
-    position:relative;width:100%;max-width:680px;
-    border:2px solid #4e3d35;border-radius:10px;overflow:hidden;
-    background:#14100e;
-    box-shadow:0 18px 40px rgba(0,0,0,.55);
+  /* App shell */
+  .app{
+    position:relative;z-index:2;
+    width:100%;height:100%;height:100dvh;
+    display:flex;flex-direction:column;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0;
+  }
+
+  /* Translucent top bar */
+  .topbar{
+    flex:0 0 auto;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 12px;
+    background:linear-gradient(180deg,rgba(18,13,11,.82) 0%,rgba(18,13,11,.35) 100%);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid rgba(180,148,124,.18);
+  }
+  .title-wrap{display:flex;align-items:center;gap:8px;min-width:0}
+  .title{font-size:13.5px;font-weight:700;letter-spacing:1.2px;white-space:nowrap}
+  .sub-tag{
+    font-size:10.5px;color:var(--accent);letter-spacing:.8px;
+    padding:2px 7px;border-radius:999px;border:1px solid rgba(212,152,82,.42);
+    background:rgba(212,152,82,.12);white-space:nowrap;
+  }
+  .tools{display:flex;gap:5px;flex-wrap:nowrap;flex-shrink:0}
+  .tbtn{
+    border:1px solid var(--border);background:var(--panel);color:var(--muted);
+    font-size:11px;padding:4px 8px;border-radius:7px;cursor:pointer;white-space:nowrap;
+    transition:all .18s;
+  }
+  .tbtn:active{transform:scale(.95)}
+  .tbtn.on{border-color:#ff89ab;color:#ffd0de;background:rgba(92,28,44,.82)}
+  .tbtn.has-new{border-color:var(--accent);color:#ffe4be}
+
+  /* Full-height viewport for the room */
+  .stage-wrap{
+    flex:1 1 auto;position:relative;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+    padding:6px;
+  }
+  .scene-box{
+    position:relative;
+    max-width:100%;max-height:100%;
+    border-radius:8px;overflow:hidden;
+    box-shadow:0 22px 60px rgba(0,0,0,.62),0 0 0 1px rgba(212,176,144,.22);
+    background:#171210;
   }
   .scene-img{
-    display:block;width:100%;height:auto;
-    user-select:none;-webkit-user-drag:none;
-    transition:opacity .35s ease;
+    display:block;width:100%;height:100%;object-fit:fill;
+    -webkit-user-drag:none;pointer-events:auto;
+    transition:opacity .32s ease;
   }
+  .hotspots{position:absolute;inset:0;pointer-events:none}
   .hotspot{
-    position:absolute;cursor:pointer;
-    border:1.5px solid transparent;border-radius:6px;
-    background:transparent;
-    transition:border-color .2s,background .2s;
+    position:absolute;pointer-events:auto;cursor:pointer;
+    border-radius:6px;background:transparent;
+    border:1.5px solid transparent;
+    transition:background .15s,border-color .15s;
   }
+  .hotspot:active{background:rgba(255,235,205,.12)}
   body.debug .hotspot{
-    border:2px dashed #ff7fa3;
-    background:rgba(255,127,163,.18);
+    border:1.8px dashed #ff7fa3;
+    background:rgba(255,127,163,.16);
   }
   body.debug .hotspot::after{
     content:attr(data-label);
     position:absolute;left:2px;top:2px;
-    font-size:10px;background:#872238;color:#fff;
-    padding:1px 4px;border-radius:3px;white-space:nowrap;
+    font-size:10px;line-height:1.2;background:#872238;color:#fff;
+    padding:1px 4px;border-radius:3px;white-space:nowrap;pointer-events:none;
   }
+  .ripple{
+    position:absolute;width:24px;height:24px;border-radius:50%;
+    border:2px solid rgba(255,232,196,.78);
+    transform:translate(-50%,-50%) scale(.4);opacity:1;
+    pointer-events:none;z-index:12;
+    animation:rip .45s ease-out forwards;
+  }
+  @keyframes rip{to{transform:translate(-50%,-50%) scale(2.1);opacity:0}}
+
   .fade-veil{
-    position:absolute;inset:0;background:#110c0b;
-    opacity:0;pointer-events:none;transition:opacity .45s ease;z-index:20;
+    position:fixed;inset:0;background:#100c0b;
+    opacity:0;pointer-events:none;transition:opacity .42s ease;z-index:30;
   }
   .fade-veil.show{opacity:1}
 
-  /* Dialogue / Subtitle Bar */
-  .msg-box{
-    width:100%;max-width:680px;min-height:54px;
-    background:rgba(40,32,29,.92);border:1.5px solid var(--border);
-    border-radius:10px;padding:10px 14px;
-    display:flex;align-items:center;
-    font-size:13.5px;line-height:1.65;color:var(--text);
+  .back-chip{
+    position:absolute;right:10px;top:10px;z-index:8;
+    border:1px solid rgba(212,152,82,.55);background:rgba(26,19,16,.78);
+    color:#f5dfc0;font-size:11.5px;padding:5px 10px;border-radius:999px;
+    cursor:pointer;backdrop-filter:blur(6px);
   }
-  .msg-box.eerie{border-color:#8a3548;color:#ffdce5;background:rgba(52,20,28,.92)}
 
-  /* Inventory Bar (Rusty Lake style) */
+  /* Bottom floating HUD: subtitle + inventory */
+  .dock{
+    flex:0 0 auto;
+    display:flex;flex-direction:column;gap:6px;
+    padding:8px 12px 10px;
+    background:linear-gradient(0deg,rgba(16,11,10,.92) 0%,rgba(16,11,10,.6) 100%);
+    backdrop-filter:blur(10px);
+    border-top:1px solid rgba(180,148,124,.2);
+  }
+  .msg-box{
+    min-height:44px;padding:8px 12px;border-radius:9px;
+    background:var(--panel);border:1px solid var(--border);
+    font-size:13px;line-height:1.58;color:var(--text);
+    display:flex;align-items:center;
+    transition:border-color .25s,background .25s,color .25s;
+  }
+  .msg-box.eerie{
+    border-color:rgba(196,76,104,.75);background:rgba(56,20,30,.88);color:#ffe0e7;
+  }
+  .msg-box.warn{
+    border-color:rgba(212,152,82,.75);background:rgba(54,37,20,.88);color:#ffebd0;
+  }
   .inv-bar{
-    width:100%;max-width:680px;
-    background:var(--panel);border:1.5px solid var(--border);
-    border-radius:10px;padding:8px 10px;
-    display:flex;align-items:center;gap:8px;min-height:60px;
+    display:flex;align-items:center;gap:8px;min-height:48px;
+    padding:5px 8px;border-radius:9px;
+    background:rgba(26,20,18,.88);border:1px solid var(--border);
+    overflow-x:auto;
   }
   .inv-label{
-    font-size:11px;letter-spacing:1.2px;color:var(--muted);
-    padding-right:6px;border-right:1px solid #44352f;
-    writing-mode:horizontal-tb;white-space:nowrap;
+    font-size:10.5px;letter-spacing:1.2px;color:var(--muted);
+    padding-right:8px;border-right:1px solid rgba(164,132,110,.26);
+    white-space:nowrap;flex-shrink:0;
   }
-  .inv-slots{display:flex;gap:8px;flex:1;flex-wrap:wrap}
+  .inv-slots{display:flex;gap:7px;flex:1;align-items:center}
+  .inv-empty{font-size:12px;color:#7f6c63}
   .slot{
-    padding:6px 12px;border-radius:8px;
-    border:1.5px solid #6b544a;background:#1e1715;
-    color:var(--text);font-size:12.5px;font-weight:600;
-    cursor:pointer;display:flex;align-items:center;gap:6px;
-    transition:all .18s;
+    flex-shrink:0;padding:5px 10px;border-radius:8px;
+    border:1.5px solid #6b5448;background:#1b1513;color:var(--text);
+    font-size:12px;font-weight:600;cursor:pointer;
+    display:flex;align-items:center;gap:5px;white-space:nowrap;
+    transition:all .16s;
   }
   .slot.selected{
-    border-color:var(--accent);background:#3d2d20;color:#ffe6bd;
-    box-shadow:0 0 0 2px rgba(201,138,74,.28);
+    border-color:var(--accent);background:#423020;color:#ffe7c2;
+    box-shadow:0 0 0 2px rgba(212,152,82,.32);
   }
-  .inv-empty{font-size:12px;color:#78665e}
+  .slot.shake{animation:shake .34s ease}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-5px)}
+    75%{transform:translateX(5px)}
+  }
 
-  /* Ending Modal */
-  .modal{
-    position:fixed;inset:0;background:rgba(12,8,8,.76);
-    display:none;align-items:center;justify-content:center;padding:20px;z-index:50;
+  /* Zoom-in close-up modal */
+  .modal-bg{
+    position:fixed;inset:0;z-index:45;
+    background:rgba(10,7,7,.76);backdrop-filter:blur(7px);
+    display:none;align-items:center;justify-content:center;padding:16px;
   }
-  .modal.show{display:flex}
-  .modal-card{
-    width:100%;max-width:360px;background:#241418;border:2px solid #8a3a4d;
-    border-radius:14px;padding:22px 20px;text-align:center;
-    display:flex;flex-direction:column;gap:12px;color:#ffe8ee;
+  .modal-bg.show{display:flex}
+  .zoom-card{
+    width:100%;max-width:390px;max-height:84dvh;overflow-y:auto;
+    background:#261d1a;border:2px solid #755b4b;border-radius:14px;
+    box-shadow:0 24px 60px rgba(0,0,0,.72);
+    display:flex;flex-direction:column;
   }
-  .modal-card h2{font-size:18px;letter-spacing:2px;color:#ffb3c7}
-  .modal-card p{font-size:13.5px;line-height:1.85;color:#f0d4dc}
-  .modal-card button{
-    margin-top:6px;padding:9px 14px;border-radius:9px;
-    border:1.5px solid #ff9ebb;background:#872238;color:#fff;
-    font-size:13px;font-weight:700;cursor:pointer;
+  .zoom-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:10px 14px;border-bottom:1px solid #493831;
+    background:#1e1614;border-radius:12px 12px 0 0;
   }
+  .zoom-title{font-size:14px;font-weight:700;letter-spacing:1px;color:#f5dfc2}
+  .close-x{
+    border:1px solid #6b5448;background:#2f2420;color:#e5d3c5;
+    width:28px;height:28px;border-radius:7px;font-size:15px;cursor:pointer;
+  }
+  .zoom-body{
+    padding:16px 16px 18px;display:flex;flex-direction:column;
+    align-items:center;gap:12px;text-align:center;
+  }
+  .zoom-stage{
+    width:100%;min-height:190px;border-radius:10px;
+    background:radial-gradient(circle at center,#382a25 0%,#1f1715 100%);
+    border:1.5px solid #4f3d35;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:14px;position:relative;overflow:hidden;
+  }
+  .zoom-stage.paper{
+    background:radial-gradient(circle at center,#faf2e4 0%,#e5d5bc 100%);
+    border-color:#c2ad91;color:var(--paper-ink);
+  }
+  .zoom-text{font-size:13.5px;line-height:1.72;color:#ebd9ca}
+  .zoom-tip{font-size:11.5px;color:#b89c8a;line-height:1.5}
+  .zoom-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
+  .zbtn{
+    padding:8px 14px;border-radius:9px;font-size:12.5px;font-weight:700;
+    border:1.5px solid var(--accent);background:#3d2b1c;color:#ffe6c2;
+    cursor:pointer;transition:transform .1s;
+  }
+  .zbtn:active{transform:scale(.96)}
+  .zbtn.berry{border-color:#d86c85;background:#591e2e;color:#ffe0e8}
+  .zbtn.sage{border-color:#84ab96;background:#253d31;color:#d8f2e4}
+  .zbtn.ghost{border-color:#695449;background:#2d221f;color:#d9c8bc}
+  .zbtn:disabled{opacity:.42;cursor:not-allowed}
+
+  /* Clock controls */
+  .clock-readout{
+    font-family:ui-monospace,monospace;font-size:18px;font-weight:700;
+    color:#ffe4be;letter-spacing:2px;margin-top:6px;
+  }
+  /* Clue list */
+  .clue-list{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left}
+  .clue-item{
+    padding:9px 12px;border-radius:8px;background:#1b1412;border-left:3px solid var(--accent);
+    font-size:12.5px;line-height:1.6;color:#eddccf;
+  }
+  .clue-item.egg{border-left-color:#c95e79;background:#2b161c}
+  .clue-empty{font-size:13px;color:#998277;padding:18px 0;text-align:center}
+
+  /* Ending modal */
+  .end-card{
+    width:100%;max-width:380px;background:#221317;border:2px solid #9e4459;
+    border-radius:16px;padding:24px 20px;text-align:center;
+    display:flex;flex-direction:column;gap:12px;color:#ffeaef;
+    box-shadow:0 24px 60px rgba(0,0,0,.8);
+  }
+  .end-card.light{background:#f7efe1;border-color:#c79654;color:#3d2c25}
+  .end-badge{
+    align-self:center;font-size:11px;font-weight:700;letter-spacing:1.8px;
+    padding:3px 10px;border-radius:999px;background:#872238;color:#ffe4ec;
+  }
+  .end-card.light .end-badge{background:#c78e42;color:#fff9ef}
+  .end-card h2{font-size:20px;letter-spacing:2px}
+  .end-card p{font-size:13.5px;line-height:1.88}
+  .end-stats{
+    font-size:11.5px;padding:7px 10px;border-radius:8px;
+    background:rgba(0,0,0,.22);color:#e6c2cc;
+  }
+  .end-card.light .end-stats{background:rgba(130,90,48,.12);color:#6e4e30}
+  .end-btns{display:flex;gap:8px;justify-content:center;margin-top:4px}
+
+  /* Small drawer mini-inv bar inside zoom modal so player can swap items effortlessly */
+  .modal-inv{
+    width:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+    padding:7px 9px;border-radius:8px;background:#1a1412;border:1px dashed #5e4a40;
+  }
+  .modal-inv-label{font-size:10.5px;color:#a89184;margin-right:2px}
+  .m-slot{
+    font-size:11.5px;padding:3px 8px;border-radius:6px;cursor:pointer;
+    border:1px solid #6e564a;background:#261d1a;color:#eedccb;
+  }
+  .m-slot.selected{border-color:var(--accent);background:#473322;color:#ffe7c2}
 </style>
 </head>
 <body>
-  <div class="topbar">
-    <div class="title" id="sceneTitle">晴天旧屋<span>SCENE 01 · 兔子屋</span></div>
-    <div class="tools">
-      <button class="mini-btn" id="debugBtn" onclick="toggleDebug()">调试框</button>
-      <button class="mini-btn" onclick="resetGame()">重开</button>
+  <img id="ambientBg" class="ambient" src="assets/room1_base.png" alt="">
+  <div class="vignette"></div>
+
+  <div class="app">
+    <div class="topbar">
+      <div class="title-wrap">
+        <div class="title" id="sceneTitle">晴天旧屋</div>
+        <div class="sub-tag" id="sceneSub">兔子屋</div>
+      </div>
+      <div class="tools">
+        <button class="tbtn" id="clueBtn" onclick="openClues()">线索 0</button>
+        <button class="tbtn" id="soundBtn" onclick="toggleSound()">音效 开</button>
+        <button class="tbtn" id="fsBtn" onclick="toggleFullscreen()">全屏</button>
+        <button class="tbtn" id="debugBtn" onclick="toggleDebug()">调试</button>
+        <button class="tbtn" onclick="resetGame()">重开</button>
+      </div>
+    </div>
+
+    <div class="stage-wrap" id="stageWrap">
+      <div class="scene-box" id="sceneBox">
+        <img id="sceneImg" class="scene-img" src="assets/room1_base.png" alt="场景画面">
+        <div class="hotspots" id="hotspots"></div>
+        <button class="back-chip" id="backChip" style="display:none" onclick="goRoom1()">← 回到兔子屋</button>
+      </div>
+    </div>
+
+    <div class="dock">
+      <div class="msg-box" id="msgBox">午后的光很安静。点画面的任意位置都能探索，遇到可放大之处会拉近特写。</div>
+      <div class="inv-bar">
+        <div class="inv-label">随身物品</div>
+        <div class="inv-slots" id="invSlots"><span class="inv-empty">空</span></div>
+      </div>
     </div>
   </div>
 
-  <div class="frame" id="frame">
-    <img id="sceneImg" class="scene-img" src="assets/room1_base.png" alt="场景画面">
-    <div id="hotspots"></div>
-    <div class="fade-veil" id="veil"></div>
+  <div class="fade-veil" id="veil"></div>
+
+  <!-- Close-up / Puzzle Modal -->
+  <div class="modal-bg" id="zoomModal" onclick="if(event.target===this)closeZoom()">
+    <div class="zoom-card">
+      <div class="zoom-head">
+        <div class="zoom-title" id="zoomTitle">放大查看</div>
+        <button class="close-x" onclick="closeZoom()">×</button>
+      </div>
+      <div class="zoom-body" id="zoomBody"></div>
+    </div>
   </div>
 
-  <div class="msg-box" id="msgBox">午后的阳光很暖。房间里很安静，点点看桌上的抽屉、画像、或者墙角的东西吧。</div>
-
-  <div class="inv-bar">
-    <div class="inv-label">随身物品</div>
-    <div class="inv-slots" id="invSlots"><span class="inv-empty">空</span></div>
-  </div>
-
-  <div class="modal" id="endModal">
-    <div class="modal-card">
-      <h2>序章完 · 红线</h2>
-      <p>
-        你捡起了那卷暗红缝线。<br>
-        身后木门“咔哒”一声轻轻合拢，老钟的眼珠却还死死停在地板上。
-      </p>
-      <p style="font-size:12px;color:#c79aa6">（第一段迷你试玩已结束，后续可以继续往 GitHub 仓库里加更多房间与谜题～）</p>
-      <button onclick="resetGame()">再玩一遍</button>
+  <!-- Ending Modal -->
+  <div class="modal-bg" id="endModal">
+    <div class="end-card" id="endCard">
+      <div class="end-badge" id="endBadge">ENDING</div>
+      <h2 id="endTitle">结局</h2>
+      <p id="endBody"></p>
+      <div class="end-stats" id="endStats"></div>
+      <div class="end-btns">
+        <button class="zbtn ghost" onclick="closeEndContinue()">回去继续探索</button>
+        <button class="zbtn berry" onclick="resetGame()">从头重玩</button>
+      </div>
     </div>
   </div>
 
 <script>
-  const state = {
-    scene: 'room1',      // 'room1' | 'hall'
-    drawerOpen: false,
-    hasKey: false,
-    doorOpen: false,
-    hasThread: false,
-    selectedItem: null   // 'key' | 'thread' | null
+  /* ---------- Asset preload (fixes laggy switching) ---------- */
+  const ASSETS = [
+    'assets/room1_base.png',
+    'assets/room1_open.png',
+    'assets/hall_base.png',
+    'assets/hall_door.png'
+  ];
+  ASSETS.forEach(src => { const im = new Image(); im.src = src; });
+
+  /* ---------- Subtle Web Audio synth ---------- */
+  let audioCtx = null;
+  let soundOn = true;
+  function beep(freq, dur, type='sine', vol=0.045, slide=0){
+    if(!soundOn) return;
+    try{
+      if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    }catch(_){}
+  }
+  const sfx = {
+    tap: ()=> beep(520, 0.06, 'triangle', 0.03),
+    pick: ()=> { beep(640, 0.08, 'sine', 0.05); setTimeout(()=>beep(880, 0.12, 'sine', 0.04), 70); },
+    wrong: ()=> beep(180, 0.16, 'sawtooth', 0.03, -55),
+    creak: ()=> beep(160, 0.34, 'triangle', 0.04, 60),
+    snip: ()=> { beep(1200, 0.05, 'square', 0.025, -600); setTimeout(()=>beep(980, 0.05, 'square', 0.025, -500), 65); },
+    bell: ()=> {
+      [440, 554, 659].forEach((f, idx)=> setTimeout(()=> beep(f, 0.75, 'sine', 0.045), idx*260));
+    },
+    sip: ()=> beep(380, 0.12, 'sine', 0.03, 180),
+    eerie: ()=> beep(140, 0.55, 'triangle', 0.045, -40)
   };
 
-  const imgEl = document.getElementById('sceneImg');
-  const hotEl = document.getElementById('hotspots');
-  const msgEl = document.getElementById('msgBox');
-  const titleEl = document.getElementById('sceneTitle');
-  const invEl = document.getElementById('invSlots');
-  const veilEl = document.getElementById('veil');
+  /* ---------- Item dictionary ---------- */
+  const ITEMS = {
+    scissors: { id:'scissors', name:'黄铜剪刀', icon:'✂' },
+    key:      { id:'key',      name:'黄铜钥匙', icon:'⚷' },
+    winder:   { id:'winder',   name:'发条小栓', icon:'⚙' },
+    button:   { id:'button',   name:'暗红纽扣', icon:'●' },
+    thread:   { id:'thread',   name:'暗红缝线', icon:'〰' }
+  };
 
-  function say(text, eerie = false){
-    msgEl.textContent = text;
-    msgEl.classList.toggle('eerie', eerie);
+  /* ---------- Game State ---------- */
+  const freshState = () => ({
+    scene: 'room1',
+    selectedItem: null,
+    inv: [],
+    drawerOpen: false,
+    threadSnipped: false,
+    teaSips: 0,           // 0..3
+    rabbitTilted: false,
+    cloudStage: 0,        // 0..3
+    rugPeeked: false,
+    paintPeeled: false,
+    vaseChecked: false,
+    houseFlicker: false,
+    buttonCut: false,
+    clockHour: 12,
+    clockMin: 0,
+    clockTimeOk: false,
+    clockWound: false,
+    doorOpen: false,
+    buttonPlaced: false,
+    clues: [],            // {id, text, egg?}
+    wallTapIdx: 0,
+    activeZoom: null,
+    ended: false
+  });
+  let state = freshState();
+
+  /* ---------- DOM Refs ---------- */
+  const ambientBg = document.getElementById('ambientBg');
+  const stageWrap = document.getElementById('stageWrap');
+  const sceneBox  = document.getElementById('sceneBox');
+  const sceneImg  = document.getElementById('sceneImg');
+  const hotspots  = document.getElementById('hotspots');
+  const backChip  = document.getElementById('backChip');
+  const msgBox    = document.getElementById('msgBox');
+  const invSlots  = document.getElementById('invSlots');
+  const sceneTitle= document.getElementById('sceneTitle');
+  const sceneSub  = document.getElementById('sceneSub');
+  const clueBtn   = document.getElementById('clueBtn');
+  const veil      = document.getElementById('veil');
+  const zoomModal = document.getElementById('zoomModal');
+  const zoomTitle = document.getElementById('zoomTitle');
+  const zoomBody  = document.getElementById('zoomBody');
+  const endModal  = document.getElementById('endModal');
+
+  /* ---------- Helpers ---------- */
+  function fitScene(){
+    const natW = sceneImg.naturalWidth || 4;
+    const natH = sceneImg.naturalHeight || 3;
+    const wrapW = Math.max(120, stageWrap.clientWidth - 12);
+    const wrapH = Math.max(120, stageWrap.clientHeight - 12);
+    const ratio = natW / natH;
+    let w = wrapW, h = wrapW / ratio;
+    if(h > wrapH){ h = wrapH; w = wrapH * ratio; }
+    sceneBox.style.width = Math.floor(w) + 'px';
+    sceneBox.style.height = Math.floor(h) + 'px';
+  }
+  sceneImg.addEventListener('load', fitScene);
+  window.addEventListener('resize', fitScene);
+
+  function say(text, tone=''){
+    msgBox.textContent = text;
+    msgBox.className = 'msg-box' + (tone ? ' ' + tone : '');
+  }
+
+  function addItem(id){
+    if(!state.inv.includes(id)){
+      state.inv.push(id);
+      sfx.pick();
+      renderInventory();
+      if(state.activeZoom) refreshModalInv();
+    }
+  }
+
+  function removeItem(id){
+    state.inv = state.inv.filter(x => x !== id);
+    if(state.selectedItem === id) state.selectedItem = null;
+    renderInventory();
+    if(state.activeZoom) refreshModalInv();
+  }
+
+  function addClue(id, text, egg=false){
+    if(!state.clues.some(c => c.id === id)){
+      state.clues.push({id, text, egg});
+      clueBtn.textContent = '线索 ' + state.clues.length;
+      clueBtn.classList.add('has-new');
+    }
+  }
+
+  function rejectWrongItem(reason){
+    sfx.wrong();
+    say(reason, 'warn');
+    const sel = invSlots.querySelector('.slot.selected');
+    if(sel){ sel.classList.remove('shake'); void sel.offsetWidth; sel.classList.add('shake'); }
+  }
+
+  function spawnRipple(clientX, clientY){
+    const rect = sceneBox.getBoundingClientRect();
+    const r = document.createElement('div');
+    r.className = 'ripple';
+    r.style.left = (clientX - rect.left) + 'px';
+    r.style.top = (clientY - rect.top) + 'px';
+    sceneBox.appendChild(r);
+    setTimeout(()=> r.remove(), 460);
+  }
+
+  /* Empty background click feedback */
+  sceneImg.addEventListener('click', e => {
+    spawnRipple(e.clientX, e.clientY);
+    if(state.selectedItem){
+      rejectWrongItem(`「${ITEMS[state.selectedItem].name}」在这里派不上用场。`);
+      return;
+    }
+    sfx.tap();
+    const lines = state.scene === 'room1'
+      ? [
+          '鼠尾草绿条纹壁纸摸起来带着旧卡纸的微粗糙感。',
+          '墙纸右边的淡淡茶渍，形状有点像一只闭着的眼睛。',
+          '安静得能听见阳光烤热木地板的轻微响声。'
+        ]
+      : [
+          '陶土红条纹壁纸在斜射的光里像一条不会褪色的舞台帷幕。',
+          '走廊里很暖，但踢脚线底下的风却是凉的。',
+          '老木板踩上去没有声音，仿佛你根本没有重量。'
+        ];
+    say(lines[state.wallTapIdx % lines.length]);
+    state.wallTapIdx++;
+  });
+
+  function renderInventory(){
+    invSlots.innerHTML = '';
+    if(state.inv.length === 0){
+      invSlots.innerHTML = '<span class="inv-empty">空</span>';
+      return;
+    }
+    state.inv.forEach(id => {
+      const it = ITEMS[id];
+      const b = document.createElement('button');
+      b.className = 'slot' + (state.selectedItem === id ? ' selected' : '');
+      b.innerHTML = `<span>${it.icon}</span><span>${it.name}</span>`;
+      b.onclick = () => {
+        sfx.tap();
+        state.selectedItem = (state.selectedItem === id) ? null : id;
+        say(state.selectedItem ? `已拿起「${it.name}」，点画面中想交互的位置试试。` : `放下了「${it.name}」。`);
+        renderInventory();
+        if(state.activeZoom) refreshModalInv();
+      };
+      invSlots.appendChild(b);
+    });
+  }
+
+  function modalInvHTML(){
+    if(state.inv.length === 0) return '';
+    return `<div class="modal-inv" id="modalInv"><span class="modal-inv-label">手中道具：</span>` +
+      state.inv.map(id=>{
+        const it = ITEMS[id];
+        return `<button class="m-slot ${state.selectedItem===id?'selected':''}" onclick="selectInModal('${id}')">${it.icon} ${it.name}</button>`;
+      }).join('') + `</div>`;
+  }
+  function selectInModal(id){
+    sfx.tap();
+    state.selectedItem = (state.selectedItem === id) ? null : id;
+    renderInventory();
+    refreshModalInv();
+  }
+  function refreshModalInv(){
+    const el = document.getElementById('modalInv');
+    if(!el) return;
+    el.innerHTML = `<span class="modal-inv-label">手中道具：</span>` +
+      state.inv.map(id=>{
+        const it = ITEMS[id];
+        return `<button class="m-slot ${state.selectedItem===id?'selected':''}" onclick="selectInModal('${id}')">${it.icon} ${it.name}</button>`;
+      }).join('');
+  }
+
+  function openZoom(key, title, html){
+    state.activeZoom = key;
+    zoomTitle.textContent = title;
+    zoomBody.innerHTML = html;
+    zoomModal.classList.add('show');
+  }
+  function closeZoom(){
+    state.activeZoom = null;
+    zoomModal.classList.remove('show');
   }
 
   function transitionTo(nextScene, text){
-    veilEl.classList.add('show');
+    closeZoom();
+    veil.classList.add('show');
     setTimeout(()=>{
       state.scene = nextScene;
       state.selectedItem = null;
-      render();
-      if(text) say(text, false);
-      setTimeout(()=> veilEl.classList.remove('show'), 80);
-    }, 360);
+      renderScene();
+      if(text) say(text);
+      setTimeout(()=> veil.classList.remove('show'), 90);
+    }, 340);
   }
-
-  function renderInventory(){
-    invEl.innerHTML = '';
-    const items = [];
-    if(state.hasKey) items.push({id:'key', label:'🔑 黄铜钥匙'});
-    if(state.hasThread) items.push({id:'thread', label:'🧵 暗红缝线'});
-
-    if(items.length === 0){
-      invEl.innerHTML = '<span class="inv-empty">空</span>';
-      return;
-    }
-    items.forEach(item=>{
-      const btn = document.createElement('button');
-      btn.className = 'slot' + (state.selectedItem === item.id ? ' selected' : '');
-      btn.textContent = item.label;
-      btn.onclick = ()=>{
-        state.selectedItem = (state.selectedItem === item.id) ? null : item.id;
-        say(state.selectedItem ? `已选中「${item.label}」，去点想使用的地方试试。` : '已取消选中物品。', false);
-        renderInventory();
-      };
-      invEl.appendChild(btn);
-    });
+  function goRoom1(){
+    sfx.creak();
+    transitionTo('room1', '你顺着门框退回了兔子屋。阳光还是刚才的位置。');
   }
 
   function addHotspot(left, top, width, height, label, onClick){
@@ -226,117 +608,237 @@
     d.style.width = width + '%';
     d.style.height = height + '%';
     d.dataset.label = label;
-    d.onclick = onClick;
-    hotEl.appendChild(d);
+    d.onclick = e => {
+      e.stopPropagation();
+      spawnRipple(e.clientX, e.clientY);
+      onClick();
+    };
+    hotspots.appendChild(d);
   }
 
-  function render(){
-    hotEl.innerHTML = '';
-
+  /* ---------- Scene Renderer ---------- */
+  function renderScene(){
+    hotspots.innerHTML = '';
     if(state.scene === 'room1'){
-      titleEl.innerHTML = '晴天旧屋<span>SCENE 01 · 兔子屋</span>';
-      imgEl.src = state.drawerOpen ? 'assets/room1_open.png' : 'assets/room1_base.png';
+      sceneTitle.textContent = '晴天旧屋';
+      sceneSub.textContent = 'SCENE 01 · 兔子屋';
+      backChip.style.display = 'none';
+      const src = state.drawerOpen ? 'assets/room1_open.png' : 'assets/room1_base.png';
+      sceneImg.src = src;
+      ambientBg.src = src;
 
       // Rabbit portrait
-      addHotspot(8, 8, 22, 39, '兔子画像', ()=>{
-        if(!state.drawerOpen){
-          say('一幅戴领结的兔子画像，它正安静地望着窗外。');
+      addHotspot(6, 6, 24, 42, '兔子画像', ()=>{
+        if(state.selectedItem){
+          if(state.selectedItem === 'scissors'){
+            rejectWrongItem('剪刀贴近油画表面时，兔子仿佛往后缩了一下——先别划破它。');
+          } else {
+            rejectWrongItem(`「${ITEMS[state.selectedItem].name}」对挂画没什么作用。`);
+          }
+          return;
+        }
+        sfx.tap();
+        zoomRabbit();
+      });
+
+      // Teacup & saucer
+      addHotspot(10, 44, 15, 15, '青花茶杯', ()=>{
+        if(state.selectedItem){
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」碰在青花瓷上发出一声脆响，放进杯里不太合适。`);
+          return;
+        }
+        sfx.tap();
+        zoomTeacup();
+      });
+
+      // Scissors
+      addHotspot(24, 49, 13, 9, '黄铜剪刀', ()=>{
+        if(state.selectedItem){
+          rejectWrongItem('手里已经拿着东西了，先放下或直接空手拿剪刀吧。');
+          return;
+        }
+        if(!state.inv.includes('scissors') && !state.threadSnipped && !state.buttonCut){
+          addItem('scissors');
+          say('你收起了「黄铜剪刀」。奇怪的是，木桌上好像还残留着一道淡淡的压痕，仿佛它从未离开。');
+        }else if(state.inv.includes('scissors')){
+          say('剪刀已经在你随身物品里了。刚才桌面那道印子，像画上去的一样。', 'eerie');
         }else{
-          say('……等等，它的眼珠刚才是不是往右边偏了过来，正盯着这边？', true);
+          say('桌面上那道剪刀压痕还在那里，静静泛着旧光。');
         }
       });
 
-      // Cloud window
-      addHotspot(42, 4, 38, 56, '拱窗与云', ()=>{
-        say('画在天上的云朵正对着你笑。太阳好像很久没有挪动位置了。');
-      });
-
-      // Teacup & scissors
-      addHotspot(10, 44, 24, 15, '茶杯与剪刀', ()=>{
-        say('青花茶杯里还余着一点温茶，旁边搁着一把合拢的黄铜小剪刀。');
-      });
-
-      // Wooden drawer
-      addHotspot(9, 59, 25, 16, state.drawerOpen ? '抽屉(已开)' : '抽屉', ()=>{
+      // Drawer
+      addHotspot(9, 59, 25, 15, state.drawerOpen ? '抽屉(放大)' : '抽屉', ()=>{
         if(!state.drawerOpen){
+          if(state.selectedItem){
+            rejectWrongItem('先放下手里的东西，再伸手拉开抽屉吧。');
+            return;
+          }
           state.drawerOpen = true;
-          say('你轻轻拉开了抽屉，里面躺着一把旧黄铜钥匙和一团暗红缝线。——头顶好像有什么东西动了一下。', true);
-          render();
-        }else if(!state.hasKey){
-          state.hasKey = true;
-          state.selectedItem = 'key';
-          say('拿到了「黄铜钥匙」。选中它，试试点一下右下角墙脚的钥匙孔。', false);
-          renderInventory();
-        }else{
-          say('抽屉里只剩那团缠得很紧的暗红缝线，怎么也解不开。');
+          sfx.creak();
+          renderScene();
+          say('你轻轻拉开了抽屉。——身后墙上的兔子画像，似乎在同一秒把视线偏了过来。', 'eerie');
+          return;
         }
+        sfx.tap();
+        zoomDrawer();
       });
 
-      // Keyhole near baseboard
+      // Arched window & cloud
+      addHotspot(42, 2, 37, 61, '拱窗与云', ()=>{
+        if(state.selectedItem){
+          rejectWrongItem('窗户被木框封死了，手里的东西伸不出去。');
+          return;
+        }
+        sfx.tap();
+        zoomWindow();
+      });
+
+      // Keyhole
       addHotspot(85, 70, 8, 13, '钥匙孔', ()=>{
         if(state.selectedItem === 'key'){
-          transitionTo('hall', '黄铜钥匙刚好插进去了。墙面像纸一样无声折开，你走进了另一条走廊。');
-        }else if(state.hasKey){
-          say('先在下面「随身物品」里点一下黄铜钥匙选中它，再来开锁。');
-        }else{
-          say('踢脚线旁边有一个位置奇怪的小黄铜钥匙孔，里面黑漆漆的。', true);
+          sfx.bell();
+          addClue('c_enter', '用黄铜钥匙打开了踢脚线的暗门，穿进了陶土老钟走廊。');
+          transitionTo('hall', '黄铜钥匙刚好转过半圈。墙纸像折纸一样无声敞开，你踏进了另一条走廊。');
+        } else if(state.selectedItem === 'scissors'){
+          rejectWrongItem('剪刀尖太宽了，插不进这个精致的小钥匙孔。');
+        } else if(state.selectedItem){
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」和钥匙孔的形状完全对不上。`);
+        } else {
+          sfx.tap();
+          zoomKeyhole();
         }
       });
-    } else if(state.scene === 'hall'){
-      titleEl.innerHTML = '老钟走廊<span>SCENE 02 · 陶土走廊</span>';
-      imgEl.src = state.doorOpen ? 'assets/hall_door.png' : 'assets/hall_base.png';
 
-      // Grandfather clock
-      addHotspot(15, 3, 29, 86, '落地老钟', ()=>{
-        if(!state.doorOpen){
-          say('一只漆着圆脸红腮的老木钟，指针停在奇怪的位置，笑眯眯地望着前方。');
-        }else{
-          say('……它的眼睛正死死往下斜着，盯着右下角那扇刚推开的小门。', true);
+      // Rug edge
+      addHotspot(18, 89, 64, 11, '地毯边缘', ()=>{
+        if(state.selectedItem){
+          rejectWrongItem('不用拿道具压地毯，空手掀起一角看看就行。');
+          return;
         }
+        sfx.tap();
+        zoomRug();
+      });
+
+    } else {
+      sceneTitle.textContent = '老钟走廊';
+      sceneSub.textContent = 'SCENE 02 · 陶土走廊';
+      backChip.style.display = 'block';
+      const src = state.doorOpen ? 'assets/hall_door.png' : 'assets/hall_base.png';
+      sceneImg.src = src;
+      ambientBg.src = src;
+
+      // Left house painting
+      addHotspot(0, 9, 13, 29, '小屋挂画', ()=>{
+        if(state.selectedItem){
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」碰不到画里的小屋。`);
+          return;
+        }
+        sfx.tap();
+        zoomHousePaint();
+      });
+
+      // Left vase & lace
+      addHotspot(0, 38, 12, 25, '花瓶蕾丝', ()=>{
+        if(state.selectedItem){
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」不需要插进花瓶里。`);
+          return;
+        }
+        sfx.tap();
+        zoomVase();
+      });
+
+      // Clock face
+      addHotspot(18, 12, 23, 25, '老钟表盘', ()=>{
+        if(state.selectedItem){
+          rejectWrongItem('表盘玻璃后面有可以拨动的指针，先空手点开看看吧。');
+          return;
+        }
+        sfx.tap();
+        zoomClockFace();
+      });
+
+      // Clock pendulum glass cabinet
+      addHotspot(22, 41, 15, 32, '钟摆发条柜', ()=>{
+        if(state.selectedItem && state.selectedItem !== 'winder'){
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」塞不进这个齿轮发条孔。`);
+          return;
+        }
+        sfx.tap();
+        zoomPendulum();
+      });
+
+      // Oval flower painting
+      addHotspot(47, 12, 21, 29, '花卉挂画', ()=>{
+        if(state.selectedItem){
+          rejectWrongItem(`先放下「${ITEMS[state.selectedItem].name}」，再凑近看看这幅画吧。`);
+          return;
+        }
+        sfx.tap();
+        zoomFlowerPaint();
       });
 
       // Velvet stool
-      addHotspot(46, 67, 19, 22, '圆凳', ()=>{
-        say('一张小巧的暗红天鹅绒圆凳，摸起来像是给矮小的住客准备的。');
-      });
-
-      // Miniature wooden door
-      addHotspot(69, 53, 21, 33, state.doorOpen ? '小门(已开)' : '贴地小门', ()=>{
-        if(!state.doorOpen){
-          state.doorOpen = true;
-          say('小木门“吱呀”一声开了一条缝，门槛里面透出暖黄的暗光，好像有一卷红线。', true);
-          render();
-        }else if(!state.hasThread){
-          state.hasThread = true;
-          renderInventory();
-          setTimeout(()=> document.getElementById('endModal').classList.add('show'), 400);
-        }else{
-          say('门缝里面已经空了，只剩一阵说不清来源的微温风。', true);
+      addHotspot(45, 66, 20, 23, '天鹅绒圆凳', ()=>{
+        if(state.selectedItem && state.selectedItem !== 'scissors'){
+          rejectWrongItem(`「${ITEMS[state.selectedItem].name}」剪不断缝死在圆凳边缘的线头。`);
+          return;
         }
+        sfx.tap();
+        zoomStool();
       });
+
+      // Miniature door
+      addHotspot(69, 52, 22, 34, state.doorOpen ? '小门(放大)' : '贴地小门', ()=>{
+        if(!state.doorOpen){
+          if(state.selectedItem === 'key'){
+            rejectWrongItem('这扇小门没有钥匙孔——门缝像是从里面被钟声拴住了。');
+          } else if(state.selectedItem){
+            rejectWrongItem(`「${ITEMS[state.selectedItem].name}」打不开这扇门。先看看墙上的老钟吧。`);
+          } else {
+            sfx.wrong();
+            say('小木门纹丝不动。门后传来极轻的“咔哒、咔哒”声，节奏像卡住的钟表。', 'eerie');
+          }
+          return;
+        }
+        sfx.tap();
+        zoomMiniDoor();
+      });
+
+      // Far right doorway -> return
+      addHotspot(93, 4, 7, 84, '返回门框', ()=> goRoom1());
     }
-
     renderInventory();
+    fitScene();
   }
 
-  function toggleDebug(){
-    const on = document.body.classList.toggle('debug');
-    document.getElementById('debugBtn').classList.toggle('on', on);
-  }
-
-  function resetGame(){
-    state.scene = 'room1';
-    state.drawerOpen = false;
-    state.hasKey = false;
-    state.doorOpen = false;
-    state.hasThread = false;
-    state.selectedItem = null;
-    document.getElementById('endModal').classList.remove('show');
-    say('午后的阳光很暖。房间里很安静，点点看桌上的抽屉、画像、或者墙角的东西吧。');
-    render();
-  }
-
-  render();
-</script>
-</body>
-</html>
+  /* ---------- Zoom Close-Up Interactions ---------- */
+  function zoomRabbit(){
+    const eyeShift = state.drawerOpen ? 5 : -2;
+    const tiltStyle = state.rabbitTilted ? 'transform:rotate(-8deg) translateX(18px)' : '';
+    const behindMsg = state.rabbitTilted
+      ? `<div style="position:absolute;left:16px;top:36%;text-align:left;font-size:12px;color:#ffd0dc;line-height:1.7;background:#3a1822;padding:8px 10px;border:1px dashed #c87086;border-radius:6px">画背铅笔痕：<br><b>「先听老钟，<br>再看门缝。」</b></div>`
+      : '';
+    openZoom('rabbit', '兔子画像 · 特写', `
+      <div class="zoom-stage">
+        ${behindMsg}
+        <svg viewBox="0 0 180 210" width="168" height="196" style="transition:transform .45s ease;${tiltStyle}">
+          <ellipse cx="90" cy="105" rx="74" ry="92" fill="#8b653c" stroke="#4f3720" stroke-width="5"/>
+          <ellipse cx="90" cy="105" rx="62" ry="79" fill="#3a332b" stroke="#c79e5e" stroke-width="2.5"/>
+          <ellipse cx="76" cy="54" rx="10" ry="28" fill="#c9baa4" transform="rotate(-8 76 54)"/>
+          <ellipse cx="102" cy="52" rx="10" ry="28" fill="#c9baa4" transform="rotate(8 102 52)"/>
+          <path d="M52 174 Q90 132 128 174 Z" fill="#2d2926"/>
+          <polygon points="81,134 99,134 90,145" fill="#4f433d"/>
+          <ellipse cx="90" cy="106" rx="28" ry="30" fill="#d3c4ad"/>
+          <circle cx="80" cy="102" r="6.5" fill="#fffdf6" stroke="#3a2f26" stroke-width="1.5"/>
+          <circle cx="${80 + eyeShift}" cy="102" r="3.4" fill="#1b1412"/>
+          <circle cx="105" cy="102" r="6" fill="#fffdf6" stroke="#3a2f26" stroke-width="1.5"/>
+          <circle cx="${105 + eyeShift}" cy="102" r="3.2" fill="#1b1412"/>
+          <ellipse cx="93" cy="116" rx="4" ry="2.5" fill="#8f635e"/>
+        </svg>
+      </div>
+      <div class="zoom-text">${state.drawerOpen
+        ? '它的眼珠一直斜向右方，无论你从哪个角度看过来，都像在盯着你手里拿的东西。'
+        : '画里的兔子穿戴整齐，眼神安静地望向别处。画框似乎有一点松动。'}</div>
+      <div class="zoom-actions">
+        <button class="zbtn" onclick="tiltRabbit()">${state.rabbitTilted ? '把画框扶正'
