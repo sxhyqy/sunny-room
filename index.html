@@ -841,4 +841,557 @@
         ? '它的眼珠一直斜向右方，无论你从哪个角度看过来，都像在盯着你手里拿的东西。'
         : '画里的兔子穿戴整齐，眼神安静地望向别处。画框似乎有一点松动。'}</div>
       <div class="zoom-actions">
-        <button class="zbtn" onclick="tiltRabbit()">${state.rabbitTilted ? '把画框扶正'
+        <button class="zbtn" onclick="tiltRabbit()">${state.rabbitTilted ? '把画框扶正' : '拨歪画框看看背后'}</button>
+        <button class="zbtn ghost" onclick="closeZoom()">退回房间</button>
+      </div>
+    `);
+  }
+  function tiltRabbit(){
+    state.rabbitTilted = !state.rabbitTilted;
+    sfx.creak();
+    if(state.rabbitTilted){
+      addClue('egg_rabbit', '【画框背后】铅笔写着：“先听老钟，再看门缝。”', true);
+    }
+    zoomRabbit();
+  }
+
+  function zoomTeacup(){
+    const levels = ['#c9a984','#b7936c','#9e7a55','transparent'];
+    const fill = levels[state.teaSips];
+    const r = [34,26,16,0][state.teaSips];
+    const clueSvg = state.teaSips === 3
+      ? `<text x="100" y="96" text-anchor="middle" fill="#7f2136" font-size="14" font-weight="bold">短针 → Ⅳ</text>
+         <text x="100" y="114" text-anchor="middle" fill="#7f2136" font-size="11">( 4 点 )</text>`
+      : '';
+    const msgs = [
+      '青花瓷杯里还留着温热的红茶，茶面微微泛着涟漪。',
+      '你轻抿了一口，茶味甘甜，却带一点点陈年纸张的味道。',
+      '杯底快露出来了，似乎隐约透出一行深红釉彩。',
+      '茶已经喝尽。杯底烧着一行清晰的记号：短针 → Ⅳ（4点）。'
+    ];
+    openZoom('teacup', '青花茶杯 · 俯视', `
+      <div class="zoom-stage paper">
+        <svg viewBox="0 0 200 180" width="190" height="170">
+          <ellipse cx="100" cy="96" rx="76" ry="70" fill="#e9e0ce" stroke="#6f8799" stroke-width="3"/>
+          <circle cx="100" cy="96" r="56" fill="#fffaf0" stroke="#4f6c82" stroke-width="5"/>
+          <circle cx="100" cy="96" r="46" fill="#f7f1e3" stroke="#9ab0bd" stroke-width="1.5" stroke-dasharray="6 4"/>
+          ${clueSvg}
+          ${r > 0 ? `<circle cx="100" cy="96" r="${r}" fill="${fill}" opacity="0.88"/>` : ''}
+          ${r > 0 ? `<ellipse cx="92" cy="88" rx="${Math.max(4,r*0.32)}" ry="5" fill="#fff" opacity="0.3"/>` : ''}
+        </svg>
+      </div>
+      <div class="zoom-text">${msgs[state.teaSips]}</div>
+      <div class="zoom-actions">
+        ${state.teaSips < 3
+          ? `<button class="zbtn" onclick="sipTea()">喝一口茶 (${state.teaSips}/3)</button>`
+          : `<button class="zbtn sage" disabled>杯底线索已记下</button>`}
+        <button class="zbtn ghost" onclick="closeZoom()">退回房间</button>
+      </div>
+    `);
+  }
+  function sipTea(){
+    if(state.teaSips >= 3) return;
+    state.teaSips++;
+    sfx.sip();
+    if(state.teaSips === 3){
+      addClue('c_hour', '【茶杯杯底】短针（时针）→ Ⅳ（4 点）。');
+      say('杯底露出一行暗红小字：短针 → Ⅳ（4 点）。已记入线索。', 'eerie');
+    }
+    zoomTeacup();
+  }
+
+  function zoomDrawer(){
+    const hasKey = state.inv.includes('key');
+    openZoom('drawer', '木桌抽屉 · 内部', `
+      ${modalInvHTML()}
+      <div class="zoom-stage">
+        <div style="width:100%;height:150px;background:#3a271c;border:4px solid #6b4b38;border-radius:6px;display:flex;align-items:center;justify-content:space-around;padding:12px;box-shadow:inset 0 12px 24px rgba(0,0,0,.6)">
+          <button onclick="takeKey()" style="background:none;border:1.5px dashed ${hasKey?'#5e4638':'#d49852'};border-radius:10px;padding:14px 16px;color:#ffe6bf;cursor:pointer;font-size:13px;min-width:110px">
+            ${hasKey ? '<span style="opacity:.45">空荡的压痕</span>' : '<div style="font-size:28px;margin-bottom:4px">⚷</div><b>黄铜钥匙</b><br><span style="font-size:10.5px;color:#d8b88a">点此拾取</span>'}
+          </button>
+          <button onclick="interactThreadKnot()" style="background:none;border:1.5px dashed ${state.threadSnipped?'#5e4638':'#b85068'};border-radius:10px;padding:14px 16px;color:#ffd0dc;cursor:pointer;font-size:13px;min-width:110px">
+            ${state.threadSnipped
+              ? (state.inv.includes('winder') ? '<span style="opacity:.45">散开的断红线</span>' : '<span style="opacity:.45">已剪断</span>')
+              : '<div style="font-size:26px;margin-bottom:4px;color:#d44662">❋</div><b>缠紧的红线团</b><br><span style="font-size:10.5px;color:#d89ba8">似乎裹着硬物</span>'}
+          </button>
+        </div>
+      </div>
+      <div class="zoom-text">${state.threadSnipped
+        ? '红线已经被剪断，里面裹着的那枚黄铜发条小栓掉了出来。'
+        : '暗格里散发着潮湿木头味。右侧红线团里好像裹着一颗小小的金属零件。'}</div>
+      <div class="zoom-actions">
+        <button class="zbtn ghost" onclick="closeZoom()">合上先退回</button>
+      </div>
+    `);
+  }
+  function takeKey(){
+    if(state.inv.includes('key')){
+      sfx.tap();
+      return;
+    }
+    addItem('key');
+    say('拿到了「黄铜钥匙」。选中它，试试去开右下角墙脚的钥匙孔。');
+    zoomDrawer();
+  }
+  function interactThreadKnot(){
+    if(state.threadSnipped){
+      sfx.tap(); return;
+    }
+    if(state.selectedItem === 'scissors'){
+      state.threadSnipped = true;
+      sfx.snip();
+      addItem('winder');
+      addClue('c_winder', '剪开抽屉里的红线团，得到了「发条小栓」。');
+      say('咔嚓！剪开红线团，里面掉出一枚精致的「发条小栓」。', 'eerie');
+      zoomDrawer();
+    } else if(state.selectedItem){
+      rejectWrongItem(`「${ITEMS[state.selectedItem].name}」割不断这团打死结的红线。`);
+    } else {
+      sfx.wrong();
+      say('红线缠得死紧，徒手扯不开。桌上刚才好像搁着什么锋利的小工具？', 'warn');
+    }
+  }
+
+  function zoomWindow(){
+    const states = [
+      { eye:'circle', mouth:'M70 84 Q90 98 110 84', sky:'#6d9cb0', note:'纸云朵安静地微笑着，天空像用蜡笔涂匀了一样没有一丝风。' },
+      { eye:'circle', mouth:'M66 83 Q90 103 114 83', sky:'#628d9f', note:'云朵的笑似乎宽了一点点。玻璃内侧隐约起了一层白雾。' },
+      { eye:'button', mouth:'M64 82 Q90 108 116 82', sky:'#475e6b', note:'它的眼睛好像变成了两枚黑纽扣！窗外其实根本不是晴天。' }
+    ];
+    const st = states[Math.min(2, state.cloudStage)];
+    const eyeSvg = st.eye === 'button'
+      ? `<circle cx="76" cy="70" r="6" fill="#1d181a" stroke="#5e2130" stroke-width="1.5"/>
+         <path d="M73 67 L79 73 M79 67 L73 73" stroke="#d44662" stroke-width="1.5"/>
+         <circle cx="104" cy="70" r="6" fill="#1d181a" stroke="#5e2130" stroke-width="1.5"/>
+         <path d="M101 67 L107 73 M107 67 L101 73" stroke="#d44662" stroke-width="1.5"/>`
+      : `<circle cx="76" cy="70" r="4.5" fill="#3a2f26"/>
+         <circle cx="104" cy="70" r="4.5" fill="#3a2f26"/>`;
+    openZoom('window', '拱窗与纸云 · 特写', `
+      <div class="zoom-stage" style="background:${st.sky};cursor:pointer" onclick="tapCloud()">
+        <svg viewBox="0 0 180 140" width="190" height="146">
+          <path d="M40 94 H140 C152 94 158 84 152 74 C148 66 138 64 132 68 C128 50 112 40 96 48 C84 36 62 42 58 60 C46 58 34 66 36 78 C36 86 38 94 40 94 Z" fill="#efe4d0" stroke="#7d6e5e" stroke-width="2.5"/>
+          ${eyeSvg}
+          <path d="${st.mouth}" fill="none" stroke="#3a2f26" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="zoom-text">${st.note}</div>
+      <div class="zoom-actions">
+        <button class="zbtn" onclick="tapCloud()">敲敲窗玻璃</button>
+        <button class="zbtn ghost" onclick="closeZoom()">退回房间</button>
+      </div>
+    `);
+  }
+  function tapCloud(){
+    if(state.cloudStage < 2){
+      state.cloudStage++;
+      sfx[state.cloudStage === 2 ? 'eerie' : 'tap']();
+      if(state.cloudStage === 2){
+        addClue('egg_cloud', '【假晴天】敲窗三下后，微笑的纸云露出了缝着红线的黑纽扣眼。', true);
+      }
+    }else{
+      sfx.eerie();
+    }
+    zoomWindow();
+  }
+
+  function zoomKeyhole(){
+    openZoom('keyhole', '踢脚线黄铜钥匙孔', `
+      <div class="zoom-stage">
+        <svg viewBox="0 0 120 150" width="110" height="138">
+          <path d="M26 24 Q60 4 94 24 V126 Q60 146 26 126 Z" fill="#b88d48" stroke="#5e431a" stroke-width="4"/>
+          <circle cx="60" cy="64" r="15" fill="#120c0b"/>
+          <path d="M51 74 L46 112 H74 L69 74 Z" fill="#120c0b"/>
+          <circle cx="60" cy="64" r="3.2" fill="#d8b98a" opacity=".28"/>
+        </svg>
+      </div>
+      <div class="zoom-text">孔洞里黑沉沉的，凑近时能感觉到另一侧有一缕带着暖香的微风。你需要一把尺寸正好的钥匙。</div>
+      <div class="zoom-actions">
+        <button class="zbtn ghost" onclick="closeZoom()">退回房间</button>
+      </div>
+    `);
+  }
+
+  function zoomRug(){
+    if(!state.rugPeeked){
+      state.rugPeeked = true;
+      sfx.creak();
+      addClue('egg_rug', '【地毯底下】木板刻着：“第 47 位住客，别信一直笑着的东西。”', true);
+    }
+    openZoom('rug', '掀起地毯一角', `
+      <div class="zoom-stage" style="background:#332319">
+        <div style="border:2px dashed #8a6d58;padding:16px 14px;border-radius:8px;color:#ead4bc;font-family:ui-monospace,monospace;font-size:13px;line-height:1.85">
+          木板上的细小刻痕：<br>
+          <b style="color:#ffadc4">「 NO.47 — 别信一直笑着的东西。」</b>
+        </div>
+      </div>
+      <div class="zoom-text">地毯缝隙里还压着几根干枯的暗红线头，早已褪色发硬。</div>
+      <div class="zoom-actions">
+        <button class="zbtn ghost" onclick="closeZoom()">把地毯铺回去</button>
+      </div>
+    `);
+  }
+
+  /* ---------- Scene 2 Zoom Modals ---------- */
+  function zoomHousePaint(){
+    if(!state.houseFlicker){
+      state.houseFlicker = true;
+      sfx.tap();
+      addClue('egg_house', '【小屋挂画】画里的窗亮着微光，窗边站着一个拿剪刀的小影子。', true);
+    }
+    openZoom('house', '小屋挂画 · 特写', `
+      <div class="zoom-stage paper">
+        <svg viewBox="0 0 180 140" width="180" height="140">
+          <rect x="0" y="0" width="180" height="140" fill="#9fb0ad"/>
+          <path d="M0 98 Q90 80 180 98 V140 H0 Z" fill="#63704d"/>
+          <rect x="52" y="64" width="76" height="52" fill="#e6d6bc" stroke="#594638" stroke-width="2.5"/>
+          <polygon points="40,66 90,30 140,66" fill="#9e533e" stroke="#4a2c22" stroke-width="2.5"/>
+          <rect x="82" y="86" width="18" height="30" fill="#694636"/>
+          <rect x="60" y="76" width="14" height="14" fill="#ffd98a"/>
+          <rect x="106" y="76" width="14" height="14" fill="#ffd98a"/>
+          <path d="M113 78 V90" stroke="#2d1a14" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="zoom-text">你越盯越觉得这栋画里的小屋像你此刻所在的房间——只是从外面看过来。</div>
+      <div class="zoom-actions">
+        <button class="zbtn ghost" onclick="closeZoom()">退回走廊</button>
+      </div>
+    `);
+  }
+
+  function zoomVase(){
+    if(!state.vaseChecked){
+      state.vaseChecked = true;
+      sfx.tap();
+      addClue('c_lace', '【蕾丝桌布下】撕碎的纸角：“红线断了，就得找颗扣子缝上。”');
+    }
+    openZoom('vase', '蕾丝桌布与瓷瓶', `
+      <div class="zoom-stage paper">
+        <div style="font-size:13.5px;line-height:1.9;color:#5a3b34;border:1.5px dashed #a88875;padding:14px 16px;border-radius:8px;background:#fffaf0">
+          压在花瓶底下的半张纸角：<br>
+          <b style="color:#872238">“红线不能一直敞着。<br>若门开了缝，记得拿颗扣子缝好——<br>或者，彻底剪断它。”</b>
+        </div>
+      </div>
+      <div class="zoom-text">花瓶里插着几朵鲜红纸花，摸上去没有一点水分。</div>
+      <div class="zoom-actions">
+        <button class="zbtn ghost" onclick="closeZoom()">退回走廊</button>
+      </div>
+    `);
+  }
+
+  function zoomFlowerPaint(){
+    openZoom('flower', '椭圆花卉挂画 · 特写', `
+      <div class="zoom-stage paper">
+        <svg viewBox="0 0 180 200" width="166" height="184" style="cursor:pointer" onclick="peelFlowerCorner()">
+          <ellipse cx="90" cy="100" rx="76" ry="88" fill="#8b663c" stroke="#4f3720" stroke-width="5"/>
+          <ellipse cx="90" cy="100" rx="64" ry="76" fill="#e9decb" stroke="#c79e5e" stroke-width="2"/>
+          <circle cx="76" cy="74" r="18" fill="#c2594a"/>
+          <circle cx="108" cy="96" r="15" fill="#b34b3d"/>
+          <circle cx="80" cy="116" r="14" fill="#cb6756"/>
+          <path d="M76 92 Q86 128 96 154" fill="none" stroke="#5e7356" stroke-width="3"/>
+          ${state.paintPeeled
+            ? `<rect x="44" y="128" width="92" height="32" rx="4" fill="#3a1822" stroke="#c87086" stroke-width="1.5"/>
+               <text x="90" y="149" text-anchor="middle" fill="#ffe0e8" font-size="13" font-weight="bold">长针 → Ⅴ (25)</text>`
+            : `<polygon points="104,132 138,132 128,162" fill="#d9c6a9" stroke="#7d644c" stroke-width="1.5"/>
+               <text x="120" y="150" text-anchor="middle" fill="#634b35" font-size="10">翘角</text>`}
+        </svg>
+      </div>
+      <div class="zoom-text">${state.paintPeeled
+        ? '撕开画纸翘角后，底下赫然写着：长针（分针）→ Ⅴ（25 分）。'
+        : '画布右下角似乎翘起了一小块旧纸皮。'}</div>
+      <div class="zoom-actions">
+        ${!state.paintPeeled ? `<button class="zbtn" onclick="peelFlowerCorner()">掀开翘角</button>` : ''}
+        <button class="zbtn ghost" onclick="closeZoom()">退回走廊</button>
+      </div>
+    `);
+  }
+  function peelFlowerCorner(){
+    if(state.paintPeeled) return;
+    state.paintPeeled = true;
+    sfx.creak();
+    addClue('c_min', '【花卉画翘角】长针（分针）→ Ⅴ（25 分）。');
+    say('掀开画角，下面藏着记号：长针 → Ⅴ（25 分）。已记入线索。', 'eerie');
+    zoomFlowerPaint();
+  }
+
+  function zoomStool(){
+    openZoom('stool', '天鹅绒圆凳 · 边缘', `
+      ${modalInvHTML()}
+      <div class="zoom-stage">
+        <div onclick="cutButton()" style="width:170px;height:110px;border-radius:60px 60px 24px 24px;background:radial-gradient(circle at 40% 35%,#b5394d 0%,#631926 100%);border:3px solid #3c1118;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 24px rgba(0,0,0,.5)">
+          ${state.buttonCut
+            ? `<span style="font-size:12px;color:#e6bac2;opacity:.7">留着剪断的红线孔</span>`
+            : `<div style="width:30px;height:30px;border-radius:50%;background:#7f2136;border:2.5px solid #e098a8;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 6px rgba(0,0,0,.5)">
+                 <span style="color:#ffdce5;font-size:11px;font-weight:900">✕</span>
+               </div>`}
+        </div>
+      </div>
+      <div class="zoom-text">${state.buttonCut
+        ? '暗红纽扣已经剪下来了，天鹅绒面上留下一个小小的针眼凹陷。'
+        : '天鹅绒垫子正中，缝着一颗极其显眼的暗红纽扣，红线收得很紧。'}</div>
+      <div class="zoom-actions">
+        <button class="zbtn ghost" onclick="closeZoom()">退回走廊</button>
+      </div>
+    `);
+  }
+  function cutButton(){
+    if(state.buttonCut){ sfx.tap(); return; }
+    if(state.selectedItem === 'scissors'){
+      state.buttonCut = true;
+      sfx.snip();
+      addItem('button');
+      say('咔嚓！剪下了圆凳上的「暗红纽扣」。');
+      zoomStool();
+    } else if(state.selectedItem){
+      rejectWrongItem(`「${ITEMS[state.selectedItem].name}」弄不断这根绷紧的红线。`);
+    } else {
+      sfx.wrong();
+      say('扣子缝得特别死，光靠手指扯不下来。试试拿点锋利的东西？', 'warn');
+    }
+  }
+
+  function zoomClockFace(){
+    const hAngle = ((state.clockHour % 12) + state.clockMin / 60) * 30;
+    const mAngle = state.clockMin * 6;
+    const hh = String(state.clockHour).padStart(2,'0');
+    const mm = String(state.clockMin).padStart(2,'0');
+    const eyes = state.clockTimeOk ? 'M68 74 Q74 68 80 74 M100 74 Q106 68 112 74' : '';
+    openZoom('clock', '老钟表盘 · 拨针', `
+      <div class="zoom-stage paper">
+        <svg viewBox="0 0 180 180" width="184" height="184">
+          <circle cx="90" cy="90" r="78" fill="#efe2ca" stroke="#5e412c" stroke-width="6"/>
+          <circle cx="90" cy="90" r="68" fill="#fff8ea" stroke="#b5946e" stroke-width="1.5"/>
+          <circle cx="62" cy="100" r="10" fill="#e59e96" opacity=".55"/>
+          <circle cx="118" cy="100" r="10" fill="#e59e96" opacity=".55"/>
+          ${eyes
+            ? `<path d="${eyes}" fill="none" stroke="#3d2b22" stroke-width="3" stroke-linecap="round"/>`
+            : `<circle cx="72" cy="76" r="6" fill="#fff" stroke="#3d2b22" stroke-width="2"/><circle cx="72" cy="78" r="3" fill="#231915"/>
+               <circle cx="108" cy="76" r="6" fill="#fff" stroke="#3d2b22" stroke-width="2"/><circle cx="108" cy="78" r="3" fill="#231915"/>`}
+          <path d="M74 106 Q90 120 106 106" fill="none" stroke="#5e2e26" stroke-width="2.5" stroke-linecap="round"/>
+          <!-- Roman markers -->
+          <text x="90" y="34" text-anchor="middle" fill="#4f3728" font-size="11" font-weight="bold">12</text>
+          <text x="148" y="94" text-anchor="middle" fill="#4f3728" font-size="11" font-weight="bold">3</text>
+          <text x="90" y="154" text-anchor="middle" fill="#4f3728" font-size="11" font-weight="bold">6</text>
+          <text x="32" y="94" text-anchor="middle" fill="#4f3728" font-size="11" font-weight="bold">9</text>
+          <text x="139" y="122" text-anchor="middle" fill="#872238" font-size="10" font-weight="bold">4</text>
+          <text x="120" y="143" text-anchor="middle" fill="#872238" font-size="10" font-weight="bold">5</text>
+          <!-- Hands -->
+          <line x1="90" y1="90" x2="90" y2="52" stroke="#3d2b22" stroke-width="5" stroke-linecap="round" transform="rotate(${hAngle} 90 90)"/>
+          <line x1="90" y1="90" x2="90" y2="34" stroke="#872238" stroke-width="3" stroke-linecap="round" transform="rotate(${mAngle} 90 90)"/>
+          <circle cx="90" cy="90" r="5" fill="#c9984c" stroke="#3d2b22" stroke-width="1.5"/>
+        </svg>
+        <div class="clock-readout" style="color:#4a3326">${hh} : ${mm}</div>
+      </div>
+      <div class="zoom-text">${state.clockTimeOk
+        ? (state.clockWound ? '时间对了，发条也已经上好。老钟眯起了眼睛。' : '指针稳稳卡在了 4:25！好像还缺一个上发条的零件，看看下面的钟摆柜。')
+        : '试着把短针和长针拨到正确的时间（线索藏在两间屋子的茶杯与花卉画里）。'}</div>
+      <div class="zoom-actions">
+        <button class="zbtn" onclick="stepClock(1,0)" ${state.clockTimeOk?'disabled':''}>时针 +1</button>
+        <button class="zbtn" onclick="stepClock(0,5)" ${state.clockTimeOk?'disabled':''}>分针 +5</button>
+        <button class="zbtn ghost" onclick="closeZoom()">退回走廊</button>
+      </div>
+    `);
+  }
+  function stepClock(dh, dm){
+    if(state.clockTimeOk) return;
+    sfx.tap();
+    state.clockHour = ((state.clockHour - 1 + dh) % 12) + 1;
+    state.clockMin = (state.clockMin + dm) % 60;
+    if(state.clockHour === 4 && state.clockMin === 25){
+      state.clockTimeOk = true;
+      sfx.pick();
+      checkClockUnlock();
+    }
+    zoomClockFace();
+  }
+
+  function zoomPendulum(){
+    openZoom('pendulum', '钟摆玻璃柜 · 发条孔', `
+      ${modalInvHTML()}
+      <div class="zoom-stage">
+        <div onclick="insertWinder()" style="width:150px;height:150px;border-radius:10px;border:3px solid #6b4d37;background:#1e1410;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;cursor:pointer;box-shadow:inset 0 8px 22px rgba(0,0,0,.7)">
+          <div style="width:48px;height:48px;border-radius:50%;border:3px solid #c9984c;background:#120c09;display:flex;align-items:center;justify-content:center;font-size:24px;color:#ffdca3">
+            ${state.clockWound ? '⚙' : '▫'}
+          </div>
+          <div style="font-size:12px;color:#d6b992">${state.clockWound ? '发条已咬合 · 嘀嗒走动中' : '空心铜轴（缺发条小栓）'}</div>
+        </div>
+      </div>
+      <div class="zoom-text">${state.clockWound
+        ? '发条已经牢牢咬合，铜摆微微摇了起来。'
+        : '黄铜钟摆后面有一个空着的齿轮轴孔。'}</div>
+      <div class="zoom-actions">
+        <button class="zbtn ghost" onclick="closeZoom()">退回走廊</button>
+      </div>
+    `);
+  }
+  function insertWinder(){
+    if(state.clockWound){ sfx.tap(); return; }
+    if(state.selectedItem === 'winder'){
+      state.clockWound = true;
+      removeItem('winder');
+      sfx.pick();
+      say('发条小栓严丝合缝地卡了进去！老钟发出缓慢的嘀嗒声。');
+      checkClockUnlock();
+      zoomPendulum();
+    } else if(state.selectedItem){
+      rejectWrongItem(`「${ITEMS[state.selectedItem].name}」装不进这个铜轴发条孔。`);
+    } else {
+      sfx.wrong();
+      say('空手转不动里面生锈的齿轮。需要一枚能卡住的小零件。', 'warn');
+    }
+  }
+
+  function checkClockUnlock(){
+    if(state.clockTimeOk && state.clockWound && !state.doorOpen){
+      state.doorOpen = true;
+      sfx.bell();
+      setTimeout(()=>{
+        closeZoom();
+        renderScene();
+        say('老钟低沉地敲了三下，笑脸眼睛猛地往下斜去。右下角的贴地小木门“吱呀”自己弹开了一条缝。', 'eerie');
+      }, 650);
+    }
+  }
+
+  function zoomMiniDoor(){
+    const hasThread = state.inv.includes('thread') || state.ended;
+    openZoom('minidoor', '门缝深处 · 布偶裂口', `
+      ${modalInvHTML()}
+      <div class="zoom-stage" style="background:radial-gradient(circle at center,#47241e 0%,#140b0c 100%)">
+        ${!hasThread
+          ? `<button onclick="takeThread()" style="background:none;border:2px dashed #d49852;border-radius:12px;padding:18px 26px;color:#ffe6c2;cursor:pointer">
+               <div style="font-size:32px;margin-bottom:6px;color:#c93d5a">〰</div>
+               <b>一卷暗红缝线</b><br>
+               <span style="font-size:11px;color:#e0b796">点此拾取</span>
+             </button>`
+          : `<div onclick="interactSeam()" style="width:190px;height:140px;border-radius:12px;background:#efe2ce;border:3px solid #694c3c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;position:relative">
+               <div style="font-size:11px;color:#7a4e42;letter-spacing:1px">门后贴着一张柔软的布面</div>
+               <div style="width:120px;height:28px;border-top:2px dashed #872238;border-bottom:2px dashed #872238;background:#3a141d;border-radius:14px;display:flex;align-items:center;justify-content:center">
+                 ${state.buttonPlaced
+                   ? `<span style="color:#ffd0dc;font-size:18px">●</span>`
+                   : `<span style="color:#e6a3b3;font-size:10px">缺一颗扣子…</span>`}
+               </div>
+               <div style="font-size:10.5px;color:#872238">${state.buttonPlaced ? '扣子已对准，要缝上还是剪开？' : '缝口微微张合，像在呼吸'}</div>
+             </div>`}
+      </div>
+      <div class="zoom-text">${!hasThread
+        ? '门槛里透出暖黄的微光，静静躺着一卷暗红缝线。'
+        : (state.buttonPlaced
+            ? '暗红纽扣已经稳稳嵌进了缺口。你可以选中「暗红缝线」把它缝好，或者——拿起「黄铜剪刀」剪开整道旧线。'
+            : '门缝后面并没有房间，而是一块正在微微起伏的旧绒布，中间裂着一道细口。')}</div>
+      <div class="zoom-actions">
+        <button class="zbtn ghost" onclick="closeZoom()">先退回走廊</button>
+      </div>
+    `);
+  }
+  function takeThread(){
+    addItem('thread');
+    say('拿到了「暗红缝线」。再仔细看看门缝里的布面。', 'eerie');
+    zoomMiniDoor();
+  }
+  function interactSeam(){
+    if(state.selectedItem === 'button' && !state.buttonPlaced){
+      state.buttonPlaced = true;
+      removeItem('button');
+      sfx.pick();
+      say('暗红纽扣稳稳落进了裂口里。现在——选择缝上它，还是用剪刀剪开？', 'eerie');
+      zoomMiniDoor();
+    } else if(state.selectedItem === 'thread'){
+      if(!state.buttonPlaced){
+        rejectWrongItem('缺口还空着，先放进「暗红纽扣」才能缝合。');
+      } else {
+        sfx.bell();
+        showEnding('sweet');
+      }
+    } else if(state.selectedItem === 'scissors'){
+      sfx.snip();
+      showEnding('truth');
+    } else if(state.selectedItem){
+      rejectWrongItem(`「${ITEMS[state.selectedItem].name}」对这道缝口没什么作用。`);
+    } else {
+      sfx.wrong();
+      say('你没敢徒手去碰那道正在呼吸的缝口。先从道具栏选一件东西试试。', 'warn');
+    }
+  }
+
+  function showEnding(kind){
+    closeZoom();
+    state.ended = true;
+    const card = document.getElementById('endCard');
+    const badge = document.getElementById('endBadge');
+    const title = document.getElementById('endTitle');
+    const body = document.getElementById('endBody');
+    const stats = document.getElementById('endStats');
+    const eggsFound = state.clues.filter(c => c.egg).length;
+    if(kind === 'sweet'){
+      card.classList.add('light');
+      badge.textContent = 'ENDING A · 假圆满';
+      title.textContent = '晴天永驻';
+      body.innerHTML = '你用暗红缝线把最后一道缺口工工整整地缝了起来。<br><br>老钟再也没有斜过眼，太阳稳稳挂在拱窗里，门后的呼吸声也停了。<br>从今天起，你也会像画里那样，一直微笑着待在这里。';
+    } else {
+      card.classList.remove('light');
+      badge.textContent = 'ENDING B · 真结局';
+      title.textContent = '裂隙之外';
+      body.innerHTML = '咔嚓一声，你没有替它们修补，而是剪断了最后一根红线。<br><br>整座纸屋的条纹壁纸哗啦卷起、褪成雪白。门缝外面既没有太阳，也没有老钟——只有一双隔着屏幕正安静望着这里的眼睛。<br>你终于走出去了。';
+    }
+    stats.textContent = `已收集线索：${state.clues.length} 条　｜　隐藏彩蛋：${eggsFound} / 3`;
+    endModal.classList.add('show');
+  }
+  function closeEndContinue(){
+    endModal.classList.remove('show');
+  }
+
+  function openClues(){
+    clueBtn.classList.remove('has-new');
+    sfx.tap();
+    if(state.clues.length === 0){
+      openZoom('clues', '线索与笔记', `<div class="clue-empty">还没有记录下任何线索。<br>多点点房间里的茶杯、画框、地毯和纸云吧。</div>`);
+      return;
+    }
+    const list = state.clues.map(c => `<div class="clue-item ${c.egg?'egg':''}">${c.text}</div>`).join('');
+    openZoom('clues', '线索与笔记', `<div class="clue-list">${list}</div><div class="zoom-actions"><button class="zbtn ghost" onclick="closeZoom()">合上笔记</button></div>`);
+  }
+
+  function toggleSound(){
+    soundOn = !soundOn;
+    document.getElementById('soundBtn').textContent = soundOn ? '音效 开' : '音效 关';
+    if(soundOn) sfx.tap();
+  }
+
+  function toggleFullscreen(){
+    const btn = document.getElementById('fsBtn');
+    if(!document.fullscreenElement){
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if(req){
+        Promise.resolve(req.call(document.documentElement)).then(()=>{ btn.textContent = '退出'; }).catch(()=>{});
+      }else{
+        say('当前浏览器不支持网页主动全屏，可以在浏览器菜单里「添加到主屏幕」体验真全屏～');
+      }
+    }else{
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if(exit) Promise.resolve(exit.call(document)).then(()=>{ btn.textContent = '全屏'; }).catch(()=>{});
+    }
+  }
+  document.addEventListener('fullscreenchange', ()=>{
+    document.getElementById('fsBtn').textContent = document.fullscreenElement ? '退出' : '全屏';
+    fitScene();
+  });
+
+  function toggleDebug(){
+    const on = document.body.classList.toggle('debug');
+    document.getElementById('debugBtn').classList.toggle('on', on);
+  }
+
+  function resetGame(){
+    state = freshState();
+    clueBtn.textContent = '线索 0';
+    clueBtn.classList.remove('has-new');
+    closeZoom();
+    endModal.classList.remove('show');
+    say('午后的光很安静。点画面的任意位置都能探索，遇到可放大之处会拉近特写。');
+    renderScene();
+  }
+
+  renderScene();
+</script>
+</body>
+</html>
